@@ -281,7 +281,7 @@ namespace SRM.Api.Services
 
                 await _mailService.SendMail(
                     $"Su pago para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.AddDays(1).ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
+                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Pago aprobado",
                     request.Payer.Email,
                     null
@@ -289,7 +289,7 @@ namespace SRM.Api.Services
 
                 await _mailService.SendMail(
                     $"Se efectuo un pago completo para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.AddDays(1).ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
+                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Confirmación de reserva con pago completo",
                     Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("Admin mail not found"),
                     "Administrador"
@@ -373,7 +373,7 @@ namespace SRM.Api.Services
 
                 await _mailService.SendMail(
                     $"Su pago de seña para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.AddDays(1).ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
+                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Pago aprobado",
                     request.Payer.Email,
                     null
@@ -381,7 +381,7 @@ namespace SRM.Api.Services
 
                 await _mailService.SendMail(
                     $"Se efectuo un pago de seña para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.AddDays(1).ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
+                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Confirmación de reserva con seña",
                     Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("Admin mail not found"),
                     "Administrador"
