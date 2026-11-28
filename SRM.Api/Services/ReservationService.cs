@@ -55,7 +55,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<ReservationDetailDto>.Fail("El departamento no existe.");
 
-            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days + 1;
+            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost;
 
@@ -220,7 +220,9 @@ namespace SRM.Api.Services
              */
             var checkIn = checkInDate.Date;
             var checkOut = checkOutDate.Date;
-            var effectiveCheckOut = checkOut == checkIn ? checkOut.AddDays(1) : checkOut;
+
+            if (checkOut <= checkInDate)
+                return false;
 
             return await _db.Reservations.AnyAsync(r =>
                 r.ApartmentId == apartmentId &&
@@ -228,8 +230,7 @@ namespace SRM.Api.Services
                 (r.State == ReservationState.ConfirmedPaymentComplete ||
                  r.State == ReservationState.ConfirmedPaymentIncomplete ||
                  r.State == ReservationState.PaymentPending) &&
-                r.CheckInDate < effectiveCheckOut &&
-                (r.CheckOutDate == r.CheckInDate ? r.CheckOutDate.AddDays(1) : r.CheckOutDate) > checkIn
+                r.CheckInDate < checkOut && r.CheckOutDate > checkIn
             );
         }
 
@@ -377,6 +378,7 @@ namespace SRM.Api.Services
         }
 
 
+        /* USED ON EDITING OWN RESERVATION METHODS */
         public async Task<Result<Reservation>> ValidateReservation(DateTime newEndDate, DateTime newStartDate, Guid reservationId, Guid userId)
         {
             var reservation = await _db.Reservations
@@ -418,7 +420,7 @@ namespace SRM.Api.Services
                 var totalPayed = await _db.Payments
                     .Where(p => p.ReservationId == reservation.Id && p.PaymentStatus == Models.Enums.PaymentStatus.Approved)
                     .SumAsync(p => p.Amount);
-                var newTotal = ((request.NewEndDate.Date - request.NewStartDate.Date).Days + 1) * reservation.Apartment.Price;
+                var newTotal = ((request.NewEndDate.Date - request.NewStartDate.Date).Days) * reservation.Apartment.Price;
 
                 var owed = totalPayed - newTotal;
 
@@ -479,7 +481,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<ReservationDetailDto>.Fail("El departamento para los pagos no existe.");
 
-            var nights = (request.NewEndDate.Date - request.NewStartDate.Date).Days + 1;
+            var nights = (request.NewEndDate.Date - request.NewStartDate.Date).Days;
             var fullCost = nights * apartmentCost;
             var amount = fullCost - totalPayed; // diferencia entre lo pagado y el nuevo total
 

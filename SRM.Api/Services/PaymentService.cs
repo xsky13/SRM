@@ -133,7 +133,7 @@ namespace SRM.Api.Services
                 if (conflicting) return Result<PaymentDto>.Fail("Las fechas de esta reserva ya no estan disponibles.");
             }
 
-            var totalReservationCost = ((reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days + 1) * reservation.Apartment.Price;
+            var totalReservationCost = ((reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days) * reservation.Apartment.Price;
             var paid = await _db.Payments
                 .Where(p => p.ReservationId == reservation.Id && p.PaymentStatus == PaymentStatus.Approved)
                 .SumAsync(p => p.Amount);
@@ -453,7 +453,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<decimal>.Fail("El departamento no existe.");
 
-            var diff = (checkOutDate.Date - checkInDate.Date).Days + 1;
+            var diff = (checkOutDate.Date - checkInDate.Date).Days;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost;
 
@@ -470,7 +470,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<decimal>.Fail("El departamento no existe.");
 
-            var diff = (checkOutDate.Date - checkInDate.Date).Days + 1;
+            var diff = (checkOutDate.Date - checkInDate.Date).Days;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost * 0.1m;
 
@@ -487,7 +487,7 @@ namespace SRM.Api.Services
                 return Result<decimal>.Fail("La reserva no existe.");
 
             // sacar los dias desde la reserva ya creada porque el usuario podria pasar fechas que acorten la reserva
-            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days + 1;
+            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * reservation.Apartment.Price;
 
