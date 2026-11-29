@@ -130,12 +130,14 @@ namespace SRM.Api.Controllers
             return response.ToActionResult();
         }
 
+
+        /* CHANGED THIS TO BE ACCESSIBLE FOR NORMAL USER, BECAUSE I NEED QUICKER LISTINGS IN THE CALENDAR*/
         [Authorize]
         [HttpGet("admin/apartment/{apartmentId}")]
         public async Task<ActionResult<PagedResponse<ReservationDetailDto>>> GetReservationsByAppartmentIdForAdmin([FromQuery] AdminReservationParameterQuery filter, Guid apartmentId)
         {
-            if (!User.IsInRole(UserType.Admin.ToString()))
-                return Forbid();
+            //if (!User.IsInRole(UserType.Admin.ToString()))
+            //    return Forbid();
 
             var response = await _reservationService.ListReservationsByApartmentAdmin(apartmentId, filter);
             return response.ToActionResult();
