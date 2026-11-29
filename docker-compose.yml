@@ -21,6 +21,11 @@ services:
       - MP_ACCESS_TOKEN=${MP_ACCESS_TOKEN}
       - MP_KEY=${MP_KEY}
       - SITE_URL=${SITE_URL}
+      - RESEND_API_KEY=${RESEND_API_KEY}
+      - GOOGLE_CLIENT_ID=${GOOGLE_CLIENT_ID}
+      - GOOGLE_CLIENT_SECRET=${GOOGLE_CLIENT_SECRET}
+      - GOOGLE_REFRESH_TOKEN=${GOOGLE_REFRESH_TOKEN}
+      - MAIL_SERVICE_SENDER_ADDRESS=${MAIL_SERVICE_SENDER_ADDRESS}
     depends_on:
       postgres:
         condition: service_healthy

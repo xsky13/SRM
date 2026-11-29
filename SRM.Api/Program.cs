@@ -8,6 +8,7 @@ using Microsoft.OpenApi;
 //using Npgsql;
 using Serilog;
 using SRM.Api;
+using SRM.Api.Config;
 using SRM.Api.Data;
 using SRM.Api.Repository;
 using SRM.Api.Repository.Interfaces;
@@ -123,9 +124,19 @@ builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddSingleton<IMailService, QueuedMailService>();
 //builder.Services.AddScoped<IMailSender, SmtpMailSender>();
-builder.Services.AddScoped<IMailSender, ResendMailSender>();
+//builder.Services.AddScoped<IMailSender, ResendMailSender>();
 builder.Services.AddHostedService<MailSenderService>();
 //builder.Services.AddHttpClient<IMailSender, HttpMailSender>(...). for http sender
+
+builder.Services.Configure<GmailOptions>(options =>
+{
+    options.ClientId = builder.Configuration["GOOGLE_CLIENT_ID"] ?? "";
+    options.ClientSecret = builder.Configuration["GOOGLE_CLIENT_SECRET"] ?? "";
+    options.RefreshToken = builder.Configuration["GOOGLE_REFRESH_TOKEN"] ?? "";
+    options.SenderEmail = builder.Configuration["MAIL_SERVICE_SENDER_ADDRESS"] ?? "";
+});
+
+builder.Services.AddScoped<IMailSender, GmailMailSender>();
 
 builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 

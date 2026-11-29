@@ -6,7 +6,7 @@ namespace SRM.Api.Services.Mail
 {
     public class SmtpMailSender(IConfiguration config, ILogger<SmtpMailSender> logger) : IMailSender
     {
-        private const string FromAddress = "aljapeter05@gmail.com";
+        private const string FromAddress = "";
 
         public async Task SendAsync(QueuedMail mail, CancellationToken ct)
         {
