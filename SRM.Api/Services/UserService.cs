@@ -105,7 +105,7 @@ namespace SRM.Api.Services
             if (string.IsNullOrWhiteSpace(user.Email))
                 return Result<bool>.Fail("El email es obligatorio.");
 
-            if (!new EmailAddressAttribute().IsValid(user.Email))
+            if (!new EmailAddressAttribute().IsValid(user.Email) || user.Email.Split('@').Last().Split('.').Length < 2)
                 return Result<bool>.Fail("El email es invalido.");
 
             //if (await _db.AppUsers.AnyAsync(u => u.Email == user.Email))

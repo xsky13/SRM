@@ -3,6 +3,7 @@ using SRM.Api.Data;
 using SRM.Api.Models.Dto.Apartment;
 using SRM.Api.Models.Dto.Payment;
 using SRM.Api.Models.Dto.Reservation;
+using SRM.Api.Models.Dto.User;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
@@ -15,7 +16,7 @@ using System.Globalization;
 
 namespace SRM.Api.Services
 {
-    public class ReservationService(AppDbContext _db, IBankService _bankService, IReservationRepository _reservationRepository, IMailService _mailService) : IReservationService
+    public class ReservationService(AppDbContext _db, IBankService _bankService, IUserService _userService, IReservationRepository _reservationRepository, IMailService _mailService) : IReservationService
     {
         public async Task<Result<ReservationDetailDto>> GetReservationById(Guid reservationId, Guid userId)
         {
@@ -326,30 +327,34 @@ namespace SRM.Api.Services
                     return Result<ReservationListingDto>.Fail("La información del usuario Guest es obligatoria.");
 
                 var guestInfo = request.GuestUserInfo;
-                if (string.IsNullOrWhiteSpace(guestInfo.FirstName) ||
-                    string.IsNullOrWhiteSpace(guestInfo.LastName) ||
-                    string.IsNullOrWhiteSpace(guestInfo.Telefono) ||
-                    string.IsNullOrWhiteSpace(guestInfo.Email))
-                {
-                    return Result<ReservationListingDto>.Fail("Los datos del usuario Guest son obligatorios.");
-                }
+                //if (string.IsNullOrWhiteSpace(guestInfo.FirstName) ||
+                //    string.IsNullOrWhiteSpace(guestInfo.LastName) ||
+                //    string.IsNullOrWhiteSpace(guestInfo.Telefono) ||
+                //    string.IsNullOrWhiteSpace(guestInfo.Email))
+                //{
+                //    return Result<ReservationListingDto>.Fail("Los datos del usuario Guest son obligatorios.");
+                //}
 
-                var email = guestInfo.Email.Trim();
-                var emailExists = await _db.AppUsers
-                    .AnyAsync(u => u.Email.ToLower() == email.ToLower() && u.Usertype != UserType.Guest);
-                if (emailExists)
-                    return Result<ReservationListingDto>.Fail("Ya existe un usuario con ese email.");
+                //var email = guestInfo.Email.Trim();
+                //var emailExists = await _db.AppUsers
+                //    .AnyAsync(u => u.Email.ToLower() == email.ToLower() && u.Usertype != UserType.Guest);
+                //if (emailExists)
+                //    return Result<ReservationListingDto>.Fail("Ya existe un usuario con ese email.");
 
                 var guestUser = new AppUser
                 {
                     Id = Guid.NewGuid(),
-                    Name = guestInfo.FirstName.Trim(),
-                    LastName = guestInfo.LastName.Trim(),
-                    Telefono = guestInfo.Telefono.Trim(),
-                    Email = email,
-                    PwdHash = BCrypt.Net.BCrypt.HashPassword(Guid.NewGuid().ToString()),
+                    Name = guestInfo.FirstName,
+                    LastName = guestInfo.LastName,
+                    Telefono = guestInfo.Telefono,
+                    Email = guestInfo.Email,
+                    PwdHash = null,
                     Usertype = UserType.Guest
                 };
+
+                var validation = await _userService.ValidateUser(guestUser);
+                if (!validation.Success)
+                    return Result<ReservationListingDto>.Fail(validation.Error!);
 
                 _db.AppUsers.Add(guestUser);
                 userId = guestUser.Id;
