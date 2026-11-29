@@ -122,7 +122,8 @@ builder.Services.AddScoped<IUserService, UserService>();
 //builder.Services.AddScoped<IMailService, SmtpMailService>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddSingleton<IMailService, QueuedMailService>();
-builder.Services.AddScoped<IMailSender, SmtpMailSender>();
+//builder.Services.AddScoped<IMailSender, SmtpMailSender>();
+builder.Services.AddScoped<IMailSender, ResendMailSender>();
 builder.Services.AddHostedService<MailSenderService>();
 //builder.Services.AddHttpClient<IMailSender, HttpMailSender>(...). for http sender
 
