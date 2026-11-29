@@ -246,4 +246,55 @@ public class ApartmentIntegrationTests : IClassFixture<CustomWebApplicationFacto
 
         response.StatusCode.Should().Be(HttpStatusCode.NotFound);
     }
+
+    [Fact]
+    public async Task GetApartment_WithUnknownId_ReturnsNotFound()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        var response = await client.GetAsync($"/api/Apartment/{Guid.NewGuid()}");
+
+        response.StatusCode.Should().Be(HttpStatusCode.NotFound);
+    }
+
+    [Fact]
+    public async Task UpdateApartment_AsAdmin_ReturnsSuccess()
+    {
+        using var client = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(client);
+
+        var response = await client.PutAsJsonAsync($"/api/Apartment/{apartmentId}", new UpdateApartmentDto
+        {
+            Name = $"Updated {Guid.NewGuid():N}",
+            Description = "Updated description with enough detail.",
+            Price = 2750m,
+            Location = "Updated address",
+            latitude = -34.6037,
+            longitude = -58.3816
+        });
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task UpdateApartment_WithoutAuth_ReturnsUnauthorized()
+    {
+        using var client = _factory.CreateClient(new WebApplicationFactoryClientOptions
+        {
+            AllowAutoRedirect = false,
+            BaseAddress = new Uri("https://localhost")
+        });
+
+        var response = await client.PutAsJsonAsync($"/api/Apartment/{Guid.NewGuid()}", new UpdateApartmentDto
+        {
+            Name = "Unauthorized update"
+        });
+
+        response.StatusCode.Should().Be(HttpStatusCode.Unauthorized);
+    }
 }

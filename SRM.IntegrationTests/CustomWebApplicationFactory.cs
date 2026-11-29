@@ -17,6 +17,15 @@ public class CustomWebApplicationFactory : WebApplicationFactory<Program>, IAsyn
         .WithPassword("postgres")
         .Build();
 
+    public CustomWebApplicationFactory()
+    {
+        Environment.SetEnvironmentVariable("MP_ACCESS_TOKEN", "TEST-MP-TOKEN");
+        Environment.SetEnvironmentVariable("MP_KEY", "TEST-MP-KEY");
+        Environment.SetEnvironmentVariable("ADMIN_MAIL", "admin@example.com");
+        Environment.SetEnvironmentVariable("SITE_URL", "https://localhost");
+        Environment.SetEnvironmentVariable("GMAIL_PASSWORD", "TEST-GMAIL-PASSWORD");
+    }
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseEnvironment("Development");

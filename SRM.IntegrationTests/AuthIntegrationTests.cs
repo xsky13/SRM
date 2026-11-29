@@ -114,4 +114,47 @@ public class AuthIntegrationTests : IClassFixture<CustomWebApplicationFactory>
 
         response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", errorContent);
     }
+
+    [Fact]
+    public async Task GetMe_WithValidSession_ReturnsCurrentUser()
+    {
+        var email = $"me{Guid.NewGuid():N}@example.com";
+        var password = "Password123!";
+
+        var registerResponse = await _client.PostAsJsonAsync("/api/User/register", new CreateUserRequestDto
+        {
+            FirstName = "Current",
+            LastName = "User",
+            Telefono = "1123456789",
+            Email = email,
+            Pwd = password
+        });
+        registerResponse.EnsureSuccessStatusCode();
+
+        var response = await _client.GetAsync("/api/User/me");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK, "Error body: {0}", body);
+        body.Should().Contain(email);
+    }
+
+    [Fact]
+    public async Task Logout_WithValidSession_ReturnsSuccess()
+    {
+        var email = $"logout{Guid.NewGuid():N}@example.com";
+        var password = "Password123!";
+
+        await _client.PostAsJsonAsync("/api/User/register", new CreateUserRequestDto
+        {
+            FirstName = "Logout",
+            LastName = "User",
+            Telefono = "1123456789",
+            Email = email,
+            Pwd = password
+        });
+
+        var response = await _client.PostAsync("/api/User/logout", null);
+
+        response.StatusCode.Should().Be(HttpStatusCode.OK);
+    }
 }

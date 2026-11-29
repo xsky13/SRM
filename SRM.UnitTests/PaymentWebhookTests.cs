@@ -15,6 +15,11 @@ namespace SRM.UnitTests;
 
 public class PaymentWebhookTests
 {
+    static PaymentWebhookTests()
+    {
+        Environment.SetEnvironmentVariable("SITE_URL", "https://localhost");
+    }
+
     [Fact]
     public async Task Webhook_ApprovedSignPayment_TransitionsToIncomplete()
     {

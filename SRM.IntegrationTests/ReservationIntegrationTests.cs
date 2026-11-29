@@ -8,6 +8,7 @@ using SRM.Api.Models.Dto.Reservation;
 using SRM.Api.Models.Dto.User;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
+using SRM.Api.Utils;
 using System.Net;
 using System.Net.Http.Json;
 
@@ -248,5 +249,205 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
         var body = await response.Content.ReadAsStringAsync();
 
         response.StatusCode.Should().Be(HttpStatusCode.OK, "Error body: {0}", body);
+    }
+
+    [Theory]
+    [InlineData(-5, -3)]
+    [InlineData(5, 5)]
+    [InlineData(5, 4)]
+    public async Task CreateReservation_InvalidDateRanges_ReturnsBadRequest(int checkInOffset, int checkOutOffset)
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+        var today = ArgentinaDate.Today();
+
+        var response = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
+        {
+            ApartmentId = apartmentId,
+            CheckInDate = today.AddDays(checkInOffset),
+            CheckOutDate = today.AddDays(checkOutOffset)
+        });
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task CreateReservation_AdjacentStayUsesCheckoutAsExclusiveBoundary()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+        var today = ArgentinaDate.Today();
+
+        await CreateReservationAsync(
+            userClient,
+            apartmentId,
+            today.AddDays(60),
+            today.AddDays(63));
+
+        var adjacentResponse = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
+        {
+            ApartmentId = apartmentId,
+            CheckInDate = today.AddDays(63),
+            CheckOutDate = today.AddDays(65)
+        });
+
+        var adjacentBody = await adjacentResponse.Content.ReadAsStringAsync();
+        adjacentResponse.StatusCode.Should().BeOneOf(
+            [HttpStatusCode.OK, HttpStatusCode.Created],
+            "Adjacent reservations should not overlap. Error body: {0}",
+            adjacentBody);
+    }
+
+    [Fact]
+    public async Task CreateReservation_PartiallyOverlappingStay_ReturnsBadRequest()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+        var today = ArgentinaDate.Today();
+
+        await CreateReservationNoAuthAsync(
+            userClient,
+            apartmentId,
+            today.AddDays(70),
+            today.AddDays(73));
+
+        var response = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
+        {
+            ApartmentId = apartmentId,
+            CheckInDate = today.AddDays(72),
+            CheckOutDate = today.AddDays(75)
+        });
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task CreateReservation_AcrossLeapDay_ReturnsSuccess()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+
+        var checkIn = new DateOnly(2028, 2, 28);
+        var checkOut = new DateOnly(2028, 3, 1);
+
+        var response = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
+        {
+            ApartmentId = apartmentId,
+            CheckInDate = checkIn,
+            CheckOutDate = checkOut
+        });
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().BeOneOf(
+            [HttpStatusCode.OK, HttpStatusCode.Created],
+            "Leap-day stay should be valid. Error body: {0}",
+            body);
+    }
+
+    [Fact]
+    public async Task CreateReservation_MissingDates_ReturnsBadRequest()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+
+        var response = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new
+        {
+            ApartmentId = apartmentId
+        });
+
+        var body = await response.Content.ReadAsStringAsync();
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task EditReservation_WithPastNewCheckIn_ReturnsBadRequest()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+        var today = ArgentinaDate.Today();
+        var reservationId = await CreateReservationAsync(
+            userClient,
+            apartmentId,
+            today.AddDays(30),
+            today.AddDays(33));
+
+        var response = await userClient.PutAsJsonAsync($"/api/Reservation/{reservationId}", new
+        {
+            NewStartDate = today.AddDays(-1),
+            NewEndDate = today.AddDays(2)
+        });
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task EditReservation_WithReversedDates_ReturnsBadRequest()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        using var userClient = await CreateUserClientAsync();
+        var today = ArgentinaDate.Today();
+        var reservationId = await CreateReservationAsync(
+            userClient,
+            apartmentId,
+            today.AddDays(30),
+            today.AddDays(33));
+
+        var response = await userClient.PutAsJsonAsync($"/api/Reservation/{reservationId}", new
+        {
+            NewStartDate = today.AddDays(35),
+            NewEndDate = today.AddDays(34)
+        });
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
+    }
+
+    [Fact]
+    public async Task AdminCancelReservation_ForPastStay_ReturnsBadRequest()
+    {
+        using var adminClient = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(adminClient);
+        var today = ArgentinaDate.Today();
+        Guid reservationId;
+
+        using (var scope = _factory.Services.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+            var apartment = await db.Apartments.FindAsync(apartmentId);
+            var user = db.AppUsers
+                .Where(u => u.Usertype == UserType.User)
+                .AsEnumerable()
+                .First();
+            reservationId = Guid.NewGuid();
+            db.Reservations.Add(new Reservation
+            {
+                Id = reservationId,
+                ApartmentId = apartmentId,
+                Apartment = apartment!,
+                AppUserId = user.Id,
+                AppUser = user,
+                CheckInDate = today.AddDays(-10),
+                CheckOutDate = today.AddDays(-7),
+                State = ReservationState.ConfirmedPaymentComplete,
+                CreatedAt = DateTime.UtcNow,
+                UpdatedAt = DateTime.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        var response = await adminClient.DeleteAsync($"/api/Reservation/{reservationId}/admin");
+        var body = await response.Content.ReadAsStringAsync();
+
+        response.StatusCode.Should().Be(HttpStatusCode.BadRequest, "Error body: {0}", body);
     }
 }
