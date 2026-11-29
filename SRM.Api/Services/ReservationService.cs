@@ -222,7 +222,7 @@ namespace SRM.Api.Services
             var checkIn = checkInDate.Date;
             var checkOut = checkOutDate.Date;
 
-            if (checkOut <= checkInDate)
+            if (checkOut < checkInDate)
                 return false;
 
             return await _db.Reservations.AnyAsync(r =>
