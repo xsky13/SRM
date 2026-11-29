@@ -6,6 +6,7 @@ using SRM.Api.Models.Dto.Reservation;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
+using SRM.Api.Repository.Interfaces;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Utils;
 using SRM.Api.Utils.Extensions;
@@ -14,7 +15,7 @@ using System.Globalization;
 
 namespace SRM.Api.Services
 {
-    public class ReservationService(AppDbContext _db, IBankService _bankService, IMailService _mailService) : IReservationService
+    public class ReservationService(AppDbContext _db, IBankService _bankService, IReservationRepository _reservationRepository, IMailService _mailService) : IReservationService
     {
         public async Task<Result<ReservationDetailDto>> GetReservationById(Guid reservationId, Guid userId)
         {
@@ -240,28 +241,30 @@ namespace SRM.Api.Services
             if (datesInvalid) return Result<Reservation>.Fail("Las fechas son inválidas, o alguien ya confirmó una reserva en el plazo que quiere reservar.");
 
 
-            var reservation = new Reservation
-            {
-                Id = Guid.NewGuid(),
-                CheckInDate = checkInDate,
-                CheckOutDate = checkOutDate,
-                State = ReservationState.PaymentPending,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                ApartmentId = apartmentId,
-                AppUserId = userId
-            };
+            //var reservation = new Reservation
+            //{
+            //    Id = Guid.NewGuid(),
+            //    CheckInDate = checkInDate,
+            //    CheckOutDate = checkOutDate,
+            //    State = ReservationState.PaymentPending,
+            //    CreatedAt = DateTime.UtcNow,
+            //    UpdatedAt = DateTime.UtcNow,
+            //    ApartmentId = apartmentId,
+            //    AppUserId = userId
+            //};
 
-            _db.Reservations.Add(reservation);
+            //_db.Reservations.Add(reservation);
 
-            try { await _db.SaveChangesAsync(); }
-            catch (DbUpdateException ex) when (ex.IsOverlap())
-            {
-                _db.ChangeTracker.Clear();
-                return Result<Reservation>.Fail("Ya hay una reserva con estas fechas");
-            }
+            //try { await _db.SaveChangesAsync(); }
+            //catch (DbUpdateException ex) when (ex.IsOverlap())
+            //{
+            //    _db.ChangeTracker.Clear();
+            //    return Result<Reservation>.Fail("Ya hay una reserva con estas fechas");
+            //}
+            var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.PaymentPending, checkInDate, checkOutDate, apartmentId, userId);
+            if (!creationResult.Success) return creationResult; // -> retorna un tipo Result<Reservation>
 
-            return Result<Reservation>.Ok(reservation);
+            return Result<Reservation>.Ok(creationResult.Value);
         }
 
         public async Task<Result<Reservation>> CreateAuthReservation(DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId)
@@ -270,22 +273,25 @@ namespace SRM.Api.Services
             if (datesInvalid) return Result<Reservation>.Fail("Las fechas son inválidas, o alguien ya confirmó una reserva en el plazo que quiere reservar.");
 
 
-            var reservation = new Reservation
-            {
-                Id = Guid.NewGuid(),
-                CheckInDate = checkInDate,
-                CheckOutDate = checkOutDate,
-                State = ReservationState.NotConfirmed,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                ApartmentId = apartmentId,
-                AppUserId = userId
-            };
+            //var reservation = new Reservation
+            //{
+            //    Id = Guid.NewGuid(),
+            //    CheckInDate = checkInDate,
+            //    CheckOutDate = checkOutDate,
+            //    State = ReservationState.NotConfirmed,
+            //    CreatedAt = DateTime.UtcNow,
+            //    UpdatedAt = DateTime.UtcNow,
+            //    ApartmentId = apartmentId,
+            //    AppUserId = userId
+            //};
 
-            _db.Reservations.Add(reservation);
-            await _db.SaveChangesAsync();
+            //_db.Reservations.Add(reservation);
+            //await _db.SaveChangesAsync();
 
-            return Result<Reservation>.Ok(reservation);
+            var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.NotConfirmed, checkInDate, checkOutDate, apartmentId, userId);
+            if (!creationResult.Success) return creationResult; // -> retorna un tipo Result<Reservation>
+
+            return Result<Reservation>.Ok(creationResult.Value!);
         }
 
         public async Task<Result<Reservation>> AdminCreateReservationAsync(AdminCreateReservationDto request)
@@ -350,31 +356,36 @@ namespace SRM.Api.Services
                 userId = guestUser.Id;
             }
 
-            var reservation = new Reservation
-            {
-                Id = Guid.NewGuid(),
-                CheckInDate = request.StartDate,
-                CheckOutDate = request.EndDate,
-                State = ReservationState.ConfirmedPaymentIncomplete,
-                CreatedAt = DateTime.UtcNow,
-                UpdatedAt = DateTime.UtcNow,
-                ApartmentId = request.ApartmentId,
-                AppUserId = userId
-            };
+            var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.ConfirmedPaymentIncomplete, request.StartDate, request.EndDate, request.ApartmentId, userId);
+            if (!creationResult.Success) return creationResult; // -> retorna un tipo Result<Reservation>, se llama db.SaveChanges asi que se guarda cualquier cosa anterior
 
-            _db.Reservations.Add(reservation);
+            return Result<Reservation>.Ok(creationResult.Value!);
 
-            try
-            {
-                await _db.SaveChangesAsync();
-            }
-            catch (DbUpdateException ex) when (ex.IsOverlap())
-            {
-                _db.ChangeTracker.Clear();
-                return Result<Reservation>.Fail("Ya hay una reserva con estas fechas.");
-            }
+            //var reservation = new Reservation
+            //{
+            //    Id = Guid.NewGuid(),
+            //    CheckInDate = request.StartDate,
+            //    CheckOutDate = request.EndDate,
+            //    State = ReservationState.ConfirmedPaymentIncomplete,
+            //    CreatedAt = DateTime.UtcNow,
+            //    UpdatedAt = DateTime.UtcNow,
+            //    ApartmentId = request.ApartmentId,
+            //    AppUserId = userId
+            //};
 
-            return Result<Reservation>.Ok(reservation);
+            //_db.Reservations.Add(reservation);
+
+            //try
+            //{
+            //    await _db.SaveChangesAsync();
+            //}
+            //catch (DbUpdateException ex) when (ex.IsOverlap())
+            //{
+            //    _db.ChangeTracker.Clear();
+            //    return Result<Reservation>.Fail("Ya hay una reserva con estas fechas.");
+            //}
+
+            //return Result<Reservation>.Ok(reservation);
         }
 
 

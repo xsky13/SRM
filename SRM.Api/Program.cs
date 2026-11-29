@@ -9,6 +9,8 @@ using Microsoft.OpenApi;
 using Serilog;
 using SRM.Api;
 using SRM.Api.Data;
+using SRM.Api.Repository;
+using SRM.Api.Repository.Interfaces;
 using SRM.Api.Services;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Services.Mail;
@@ -123,6 +125,8 @@ builder.Services.AddSingleton<IMailService, QueuedMailService>();
 builder.Services.AddScoped<IMailSender, SmtpMailSender>();
 builder.Services.AddHostedService<MailSenderService>();
 //builder.Services.AddHttpClient<IMailSender, HttpMailSender>(...). for http sender
+
+builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
 
 
 //agregar servicios de Repositorio.

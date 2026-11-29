@@ -132,7 +132,7 @@ namespace SRM.Api.Controllers
 
 
         /* CHANGED THIS TO BE ACCESSIBLE FOR NORMAL USER, BECAUSE I NEED QUICKER LISTINGS IN THE CALENDAR*/
-        [Authorize]
+        //[Authorize]
         [HttpGet("admin/apartment/{apartmentId}")]
         public async Task<ActionResult<PagedResponse<ReservationDetailDto>>> GetReservationsByAppartmentIdForAdmin([FromQuery] AdminReservationParameterQuery filter, Guid apartmentId)
         {
