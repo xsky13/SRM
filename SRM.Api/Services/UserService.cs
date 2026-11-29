@@ -79,6 +79,28 @@ namespace SRM.Api.Services
             return null;
         }
 
+        public Result<bool> ValidatePassword(string? password)
+        {
+            // no Trim(): unlike names or emails, a password is never modified before validation
+            if (string.IsNullOrEmpty(password))
+                return Result<bool>.Fail("La contraseña es obligatoria.");
+
+            var errors = new List<string>();
+
+            if (password.Length < 8) errors.Add("Debe tener al menos 8 caracteres.");
+            if (password.Length > 20) errors.Add("No puede tener mas de 20 caracteres.");
+            if (password.Any(char.IsWhiteSpace)) errors.Add("No puede contener espacios.");
+            if (!password.Any(char.IsUpper)) errors.Add("Debe tener al menos una mayuscula.");
+            if (!password.Any(char.IsLower)) errors.Add("Debe tener al menos una minuscula.");
+            if (!password.Any(char.IsDigit)) errors.Add("Debe tener al menos un numero.");
+            if (!password.Any(c => !char.IsLetterOrDigit(c) && !char.IsWhiteSpace(c)))
+                errors.Add("Debe tener al menos un caracter especial.");
+
+            return errors.Count == 0
+                ? Result<bool>.Ok(true)
+                : Result<bool>.Fail("La contraseña no es valida. " + string.Join(" ", errors));
+        }
+
         public async Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null)
         {
             if (user is null)
@@ -251,6 +273,23 @@ namespace SRM.Api.Services
 
             return Result<bool>.Ok(true);
 
+        }
+
+        public async Task<Result<bool>> UpdatePassword(string newPwd, string oldPwd, Guid userId)
+        {
+            var user = await _db.AppUsers.FindAsync(userId);
+            if (user == null) return Result<bool>.Fail("El usuario no existe");
+
+            var passwordValidation = ValidatePassword(newPwd);
+            if (!passwordValidation.Success)
+                return Result<bool>.Fail(passwordValidation.Error!);
+
+            if (string.IsNullOrEmpty(oldPwd) || string.IsNullOrEmpty(user.PwdHash) || !BCrypt.Net.BCrypt.Verify(oldPwd, user.PwdHash))
+                return Result<bool>.Fail("Contrasena anterior incorrecta.");
+
+            user.PwdHash = BCrypt.Net.BCrypt.HashPassword(newPwd);
+            await _db.SaveChangesAsync();
+            return Result<bool>.Ok(true);
         }
     }
 }

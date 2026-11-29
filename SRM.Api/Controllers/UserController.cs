@@ -109,7 +109,20 @@ namespace SRM.Api.Controllers
         public async Task<ActionResult<UserListingDto>> UpdateUser([FromBody] UpdateUserRequestDto request)
         {
             var userId = User.GetUserId();
+            if (userId == null) return Unauthorized();
+
             var response = await _userService.UpdateUser(userId.Value, request);
+            return response.ToActionResult();
+        }
+
+        [Authorize]
+        [HttpPut("password")]
+        public async Task<ActionResult<bool>> UpdateUser([FromBody] UpdateUserPasswordRequestDto request)
+        {
+            var userId = User.GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var response = await _userService.UpdatePassword(request.NewPwd, request.OldPwd, userId.Value);
             return response.ToActionResult();
         }
 

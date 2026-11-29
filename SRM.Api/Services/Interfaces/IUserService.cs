@@ -11,7 +11,12 @@ namespace SRM.Api.Services.Interfaces
         AppUser CreateUser(string firstName, string lastName, string telefono, string email, string pwd, UserType userTyp);
         Task<Result<UserListingDto>> GetUserById(Guid userId);
         AppUser CreateUser(string email);
+
+        Result<bool> ValidatePassword(string? password);
         Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null);
+
+        Task<Result<bool>> UpdatePassword(string newPwd, string oldPwd, Guid userId);
+
         Task<Result<UserListingDto>> UpdateUser(Guid userId, UpdateUserRequestDto request);
         Task<bool> UserExists(Guid userId);
         Task<Result<UserListingDto>> GetUser(Guid userId);
