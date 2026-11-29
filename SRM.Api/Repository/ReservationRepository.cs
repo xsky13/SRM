@@ -9,7 +9,7 @@ namespace SRM.Api.Repository
 {
     public class ReservationRepository(AppDbContext _db) : IReservationRepository
     {
-        public async Task<Result<Reservation>> CreateReservation(Guid id, ReservationState state, DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId)
+        public async Task<Result<Reservation>> CreateReservation(Guid id, ReservationState state, DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId)
         {
             var reservation = new Reservation
             {

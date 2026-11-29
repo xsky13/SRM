@@ -190,8 +190,8 @@ namespace SRM.Api.Controllers
             var reservation = reservationValidation.Value!;
 
             // cuanto tiempo hay a comparacion de la reserva actual?
-            var newNights = Math.Max((request.NewEndDate.Date - request.NewStartDate.Date).Days, 1);
-            var oldNights = Math.Max((reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days, 1);
+            var newNights = Math.Max(request.NewEndDate.DayNumber - request.NewStartDate.DayNumber, 1);
+            var oldNights = Math.Max(reservation.CheckOutDate.DayNumber - reservation.CheckInDate.DayNumber, 1);
 
             // hay menos tiempo
             if (newNights <= oldNights)
@@ -229,8 +229,8 @@ namespace SRM.Api.Controllers
             if (reservation.State != Models.Enums.ReservationState.ConfirmedPaymentComplete && reservation.State != Models.Enums.ReservationState.ConfirmedPaymentIncomplete)
                 return BadRequest("Esta reserva no esta confirmada.");
 
-            var newNights = Math.Max((request.NewEndDate.Date - request.NewStartDate.Date).Days, 1);
-            var oldNights = Math.Max((reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days, 1);
+            var newNights = Math.Max(request.NewEndDate.DayNumber - request.NewStartDate.DayNumber, 1);
+            var oldNights = Math.Max(reservation.CheckOutDate.DayNumber - reservation.CheckInDate.DayNumber, 1);
 
             // hay menos tiempo (verificar por la dudas)
             if (newNights <= oldNights)

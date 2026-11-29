@@ -15,8 +15,8 @@ namespace SRM.Api.Models.Entities
         public string MpPaymentId { get; set; } = string.Empty;
 
         // para editar pagos
-        public DateTime? PendingCheckInDate { get; set; }
-        public DateTime? PendingCheckOutDate { get; set; }
+        public DateOnly? PendingCheckInDate { get; set; }
+        public DateOnly? PendingCheckOutDate { get; set; }
         public ReservationState? PreviousReservationState { get; set; }
 
         public Guid ReservationId { get; set; }

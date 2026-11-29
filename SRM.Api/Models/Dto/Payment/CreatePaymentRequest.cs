@@ -1,6 +1,3 @@
-﻿using SRM.Api.Utils;
-using System.Text.Json.Serialization;
-
 namespace SRM.Api.Models.Dto.Payment
 {
 
@@ -27,9 +24,7 @@ namespace SRM.Api.Models.Dto.Payment
 
     public class CreatePaymentRequest : MpPaymentObject
     {
-        [JsonConverter(typeof(UtcDateJsonConverter))]
-        public DateTime CheckInDate { get; set; }
-        [JsonConverter(typeof(UtcDateJsonConverter))]
-        public DateTime CheckOutDate { get; set; }
+        public DateOnly CheckInDate { get; set; }
+        public DateOnly CheckOutDate { get; set; }
     }
 }

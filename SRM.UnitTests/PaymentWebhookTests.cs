@@ -249,7 +249,7 @@ public class PaymentWebhookTests
         var reservationService = new Mock<IReservationService>();
         var mailService = new Mock<IMailService>();
         reservationService
-            .Setup(x => x.DatesAreInvalid(It.IsAny<DateTime>(), It.IsAny<DateTime>(), It.IsAny<Guid>(), It.IsAny<Guid?>()))
+            .Setup(x => x.DatesAreInvalid(It.IsAny<DateOnly>(), It.IsAny<DateOnly>(), It.IsAny<Guid>(), It.IsAny<Guid?>()))
             .ReturnsAsync(false);
 
         return new PaymentService(db, reservationService.Object, bankService, Mock.Of<IUserService>(), NullLogger<GlobalExceptionHandler>.Instance, mailService.Object);
@@ -283,8 +283,8 @@ public class PaymentWebhookTests
 
     private static Reservation CreateReservation(AppUser user, Apartment apartment, ReservationState state)
     {
-        var checkIn = new DateTime(2026, 1, 1);
-        var checkOut = new DateTime(2026, 1, 3);
+        var checkIn = new DateOnly(2026, 1, 1);
+        var checkOut = new DateOnly(2026, 1, 3);
 
         return new Reservation
         {

@@ -174,11 +174,11 @@ namespace SRM.Api.Data.Migrations
                     b.Property<int>("PaymentStatus")
                         .HasColumnType("integer");
 
-                    b.Property<DateTime?>("PendingCheckInDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("PendingCheckInDate")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime?>("PendingCheckOutDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly?>("PendingCheckOutDate")
+                        .HasColumnType("date");
 
                     b.Property<int?>("PreviousReservationState")
                         .HasColumnType("integer");
@@ -213,11 +213,11 @@ namespace SRM.Api.Data.Migrations
                     b.Property<Guid>("AppUserId")
                         .HasColumnType("uuid");
 
-                    b.Property<DateTime>("CheckInDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("CheckInDate")
+                        .HasColumnType("date");
 
-                    b.Property<DateTime>("CheckOutDate")
-                        .HasColumnType("timestamp with time zone");
+                    b.Property<DateOnly>("CheckOutDate")
+                        .HasColumnType("date");
 
                     b.Property<DateTime>("CreatedAt")
                         .HasColumnType("timestamp with time zone");

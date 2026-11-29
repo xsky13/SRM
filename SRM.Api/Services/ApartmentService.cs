@@ -326,11 +326,9 @@ namespace SRM.Api.Services
             if (apartment == null)
                 return Result<Apartment>.Fail("No se encontró el departamento", 404);
 
-            var today = DateTime.SpecifyKind(DateTime.UtcNow.Date, DateTimeKind.Utc);
-
             // fijarse si hay reservas pendientes 
             var existingReservations = await _db.Reservations
-                .Where(r => r.ApartmentId == id && r.CheckOutDate >= DateTime.UtcNow && r.State != ReservationState.Cancelled)
+                .Where(r => r.ApartmentId == id && r.CheckOutDate >= ArgentinaDate.Today() && r.State != ReservationState.Cancelled)
                 .AnyAsync();
 
             if (existingReservations) return Result<Apartment>.Fail("Todavía hay reservas pendientes en este departamento");

@@ -56,7 +56,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<ReservationDetailDto>.Fail("El departamento no existe.");
 
-            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days;
+            var diff = reservation.CheckOutDate.DayNumber - reservation.CheckInDate.DayNumber;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost;
 
@@ -71,7 +71,7 @@ namespace SRM.Api.Services
         public async Task<Result<List<ReservationListingDto>>> GetAllByApartmentId(Guid id)
         {
             // Start of today in UTC (00:00:00)
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
             var maxDate = today.AddMonths(2);
 
             var reservations = await _db.Reservations
@@ -101,12 +101,12 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationListingDto>>> GetByUserId(Guid userId, PaginationParameters filter)
         {
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
 
             var query = _db.Reservations
                 .AsNoTracking()
                 // por alguna razon, el .ToPagedResponseAsync cuenta entidades eliminadas, asi que hay que excluirlas manualmente
-                .Where(r => r.AppUserId == userId && r.CheckOutDate.Date >= today && !r.IsDeleted && !r.Apartment.IsDeleted)
+                .Where(r => r.AppUserId == userId && r.CheckOutDate >= today && !r.IsDeleted && !r.Apartment.IsDeleted)
                 .Select(r => new ReservationListingDto
                 {
                     Id = r.Id,
@@ -124,11 +124,11 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationListingDto>>> GetByUserIdFuture(Guid userId, UserReservationsQueryParameters filter)
         {
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
             var query = _db.Reservations
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(r => r.AppUserId == userId && r.CheckOutDate.Date >= today);
+                .Where(r => r.AppUserId == userId && r.CheckOutDate >= today);
 
             if (filter.State != 0 && filter.State != ReservationState.PaymentPending)
                 query = query.Where(r => r.State == filter.State);
@@ -151,11 +151,11 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationListingDto>>> GetByUserIdPast(Guid userId, UserReservationsQueryParameters filter)
         {
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
             var query = _db.Reservations
                 .AsNoTracking()
                 .IgnoreQueryFilters()
-                .Where(r => r.AppUserId == userId && r.CheckOutDate.Date <= today);
+                .Where(r => r.AppUserId == userId && r.CheckOutDate <= today);
 
             if (filter.State != 0 && filter.State != ReservationState.PaymentPending)
                 query = query.Where(r => r.State == filter.State);
@@ -181,7 +181,7 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationDetailDto>>> GetAllForAdmin(AdminReservationParameterQuery filter)
         {
-            var today = DateTime.UtcNow.Date; // fuera de la query: viaja como parametro
+            var today = ArgentinaDate.Today();
 
             IQueryable<Reservation> query = _db.Reservations
                 .AsNoTracking();
@@ -212,18 +212,18 @@ namespace SRM.Api.Services
             return Result<PagedResponse<ReservationDetailDto>>.Ok(response);
         }
 
-        public async Task<bool> DatesAreInvalid(DateTime checkOutDate, DateTime checkInDate, Guid apartmentId, Guid? excludeReservationId = null)
+        public async Task<bool> DatesAreInvalid(DateOnly checkOutDate, DateOnly checkInDate, Guid apartmentId, Guid? excludeReservationId = null)
         {
             /*
                 excludeReservationId
                 Es para el momento de editar reserva propia. Si queremos buscar reservas ya confirmadas en las nuevas fechas seleccionadas, hay que exlcuir 
                 la reserva actual.
              */
-            var checkIn = checkInDate.Date;
-            var checkOut = checkOutDate.Date;
+            var checkIn = checkInDate;
+            var checkOut = checkOutDate;
 
-            if (checkOut < checkInDate)
-                return false;
+            if (checkIn < ArgentinaDate.Today() || checkOut <= checkIn)
+                return true;
 
             return await _db.Reservations.AnyAsync(r =>
                 r.ApartmentId == apartmentId &&
@@ -235,7 +235,7 @@ namespace SRM.Api.Services
             );
         }
 
-        public async Task<Result<Reservation>> CreateReservation(DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId)
+        public async Task<Result<Reservation>> CreateReservation(DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId)
         {
             var datesInvalid = await DatesAreInvalid(checkOutDate, checkInDate, apartmentId);
             if (datesInvalid) return Result<Reservation>.Fail("Las fechas son inválidas, o alguien ya confirmó una reserva en el plazo que quiere reservar.");
@@ -267,7 +267,7 @@ namespace SRM.Api.Services
             return Result<Reservation>.Ok(creationResult.Value);
         }
 
-        public async Task<Result<Reservation>> CreateAuthReservation(DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId)
+        public async Task<Result<Reservation>> CreateAuthReservation(DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId)
         {
             var datesInvalid = await DatesAreInvalid(checkOutDate, checkInDate, apartmentId);
             if (datesInvalid) return Result<Reservation>.Fail("Las fechas son inválidas, o alguien ya confirmó una reserva en el plazo que quiere reservar.");
@@ -300,7 +300,7 @@ namespace SRM.Api.Services
             if (!apartmentExists)
                 return Result<ReservationListingDto>.Fail("El departamento no existe.", 404);
 
-            if (request.EndDate.Date < request.StartDate.Date)
+            if (request.EndDate <= request.StartDate)
                 return Result<ReservationListingDto>.Fail("La fecha de salida no puede ser anterior a la de entrada.");
 
             var datesInvalid = await DatesAreInvalid(request.EndDate, request.StartDate, request.ApartmentId);
@@ -389,7 +389,7 @@ namespace SRM.Api.Services
 
 
         /* USED ON EDITING OWN RESERVATION METHODS */
-        public async Task<Result<Reservation>> ValidateReservation(DateTime newEndDate, DateTime newStartDate, Guid reservationId, Guid userId)
+        public async Task<Result<Reservation>> ValidateReservation(DateOnly newEndDate, DateOnly newStartDate, Guid reservationId, Guid userId)
         {
             var reservation = await _db.Reservations
                 .Include(r => r.Apartment)
@@ -397,10 +397,10 @@ namespace SRM.Api.Services
                 .FirstOrDefaultAsync(r => r.Id == reservationId);
             if (reservation == null) return Result<Reservation>.Fail("La reserva no existe", 404);
 
-            if (newEndDate.Date < newStartDate.Date)
+            if (newEndDate <= newStartDate)
                 return Result<Reservation>.Fail("La fecha de salida no puede ser anterior a la de entrada.");
 
-            if (newStartDate.Date < DateTime.UtcNow.Date)
+            if (newStartDate < ArgentinaDate.Today())
                 return Result<Reservation>.Fail("La nueva fecha de entrada no puede estar en el pasado.");
 
             if (reservation.AppUserId != userId) return Result<Reservation>.Fail("Esta reserva no le pertenece.", 403);
@@ -409,9 +409,8 @@ namespace SRM.Api.Services
                 return Result<Reservation>.Fail("Esta reserva no se puede modificar. Hay un pago pendiente o esta cancelada.");
 
             // la reserva solo se puede modificar hasta 24 horas antes de que entre?
-            var now = DateTime.UtcNow;
-            var timePassed = reservation.CheckInDate - now;
-            if (timePassed.TotalHours < 24) return Result<Reservation>.Fail("No puede modificar su reserva cuando faltan menos de 24 horas para que comienze.");
+            if (ArgentinaDate.IsWithin24HoursOfCheckIn(reservation.CheckInDate))
+                return Result<Reservation>.Fail("No puede modificar su reserva cuando faltan menos de 24 horas para que comience.");
 
             // checkear fechas
             var datesInvalid = await DatesAreInvalid(newEndDate, newStartDate, reservation.ApartmentId, reservation.Id);
@@ -430,7 +429,7 @@ namespace SRM.Api.Services
                 var totalPayed = await _db.Payments
                     .Where(p => p.ReservationId == reservation.Id && p.PaymentStatus == Models.Enums.PaymentStatus.Approved)
                     .SumAsync(p => p.Amount);
-                var newTotal = ((request.NewEndDate.Date - request.NewStartDate.Date).Days) * reservation.Apartment.Price;
+                var newTotal = (request.NewEndDate.DayNumber - request.NewStartDate.DayNumber) * reservation.Apartment.Price;
 
                 var owed = totalPayed - newTotal;
 
@@ -491,7 +490,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<ReservationDetailDto>.Fail("El departamento para los pagos no existe.");
 
-            var nights = (request.NewEndDate.Date - request.NewStartDate.Date).Days;
+            var nights = request.NewEndDate.DayNumber - request.NewStartDate.DayNumber;
             var fullCost = nights * apartmentCost;
             var amount = fullCost - totalPayed; // diferencia entre lo pagado y el nuevo total
 
@@ -581,9 +580,9 @@ namespace SRM.Api.Services
             if (reservation.State == ReservationState.Cancelled)
                 return Result<ReservationDetailDto>.Fail("La reserva ya está cancelada.", 400);
 
-            if (DateTime.UtcNow > reservation.CheckInDate.AddHours(-24))
+            if (ArgentinaDate.IsWithin24HoursOfCheckIn(reservation.CheckInDate))
                 return Result<ReservationDetailDto>.Fail(
-                    $"No se puede cancelar: faltan menos de 24 hs para el check-in ({reservation.CheckInDate:dd/MM/yyyy HH:mm}).",
+                    $"No se puede cancelar: faltan menos de 24 hs para el check-in ({reservation.CheckInDate:dd/MM/yyyy}).",
                     400);
 
             var pagosAprobados = reservation.Payments
@@ -617,11 +616,11 @@ namespace SRM.Api.Services
             if (reservation.State == ReservationState.Cancelled)
                 return Result<ReservationDetailDto>.Fail("La reserva ya está cancelada.", 400);
 
-            if (DateTime.UtcNow > reservation.CheckOutDate)
+            if (ArgentinaDate.IsPast(reservation.CheckOutDate))
                 return Result<ReservationDetailDto>.Fail("No se pueden cancelar reservas pasadas.");
 
-            if (DateTime.UtcNow > reservation.CheckInDate.AddHours(-24))
-                return Result<ReservationDetailDto>.Fail($"No se puede cancelar: faltan menos de 24 hs para el check-in ({reservation.CheckInDate:dd/MM/yyyy HH:mm}).");
+            if (ArgentinaDate.IsWithin24HoursOfCheckIn(reservation.CheckInDate))
+                return Result<ReservationDetailDto>.Fail($"No se puede cancelar: faltan menos de 24 hs para el check-in ({reservation.CheckInDate:dd/MM/yyyy}).");
 
             reservation.State = ReservationState.Cancelled;
             reservation.UpdatedAt = DateTime.UtcNow;
@@ -633,7 +632,7 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByApartmentAdmin(Guid apartmentId, AdminReservationParameterQuery filter)
         {
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
             IQueryable<Reservation> query = _db.Reservations
                 .Where(r => r.ApartmentId == apartmentId)
                 .AsNoTracking()
@@ -679,7 +678,7 @@ namespace SRM.Api.Services
 
             //var response = await query.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
 
-            var today = DateTime.UtcNow.Date;
+            var today = ArgentinaDate.Today();
             IQueryable<Reservation> query = _db.Reservations
                 .Where(r => r.AppUserId == userId)
                 .AsNoTracking()

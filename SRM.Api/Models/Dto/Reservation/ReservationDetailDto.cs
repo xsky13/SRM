@@ -8,8 +8,8 @@ namespace SRM.Api.Models.Dto.Reservation
     public class ReservationDetailDto
     {
         public Guid ReservationId { get; set; }
-        public DateTime CheckInDate { get; set; }
-        public DateTime CheckOutDate { get; set; }
+        public DateOnly CheckInDate { get; set; }
+        public DateOnly CheckOutDate { get; set; }
         public Guid ApartmentId { get; set; }
         public ReservationState State { get; set; }
         public DateTime UpdatedAt { get; set; }

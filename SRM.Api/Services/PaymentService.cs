@@ -108,7 +108,7 @@ namespace SRM.Api.Services
                         return;
                     }
 
-                    await _mailService.SendMail($"El pago para su reserva desde {reservation.CheckInDate.Date} hasta {reservation.CheckOutDate.Date} fue aprobado",
+                    await _mailService.SendMail($"El pago para su reserva desde {reservation.CheckInDate:dd/MM/yyyy} hasta {reservation.CheckOutDate:dd/MM/yyyy} fue aprobado",
                           "Pago aprobado", user.Email, user.Name ?? "Reservador");
 
                 }
@@ -133,7 +133,7 @@ namespace SRM.Api.Services
                 if (conflicting) return Result<PaymentDto>.Fail("Las fechas de esta reserva ya no estan disponibles.");
             }
 
-            var totalReservationCost = ((reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days) * reservation.Apartment.Price;
+            var totalReservationCost = (reservation.CheckOutDate.DayNumber - reservation.CheckInDate.DayNumber) * reservation.Apartment.Price;
             var paid = await _db.Payments
                 .Where(p => p.ReservationId == reservation.Id && p.PaymentStatus == PaymentStatus.Approved)
                 .SumAsync(p => p.Amount);
@@ -234,7 +234,7 @@ namespace SRM.Api.Services
             }
             else
             {
-                if (request.CheckOutDate.Date < request.CheckInDate.Date)
+                if (request.CheckOutDate <= request.CheckInDate)
                     return Result<PaymentWithUserEmailDto>.Fail("La fecha de checkout no puede ser anterior a la de checkin");
 
                 var amountResult = await GetFullPrice(apartmentId, request.CheckInDate, request.CheckOutDate);
@@ -327,7 +327,7 @@ namespace SRM.Api.Services
             }
             else
             {
-                if (request.CheckOutDate.Date < request.CheckInDate.Date)
+                if (request.CheckOutDate <= request.CheckInDate)
                     return Result<PaymentWithUserEmailDto>.Fail("La fecha de checkout no puede ser anterior a la de checkin");
 
                 var amountResult = await GetSignPrice(apartmentId, request.CheckInDate, request.CheckOutDate);
@@ -443,7 +443,7 @@ namespace SRM.Api.Services
 
 
 
-        public async Task<Result<decimal>> GetFullPrice(Guid apartmentId, DateTime checkInDate, DateTime checkOutDate)
+        public async Task<Result<decimal>> GetFullPrice(Guid apartmentId, DateOnly checkInDate, DateOnly checkOutDate)
         {
             decimal apartmentCost = await _db.Apartments
                 .Where(a => a.Id == apartmentId)
@@ -453,14 +453,14 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<decimal>.Fail("El departamento no existe.");
 
-            var diff = (checkOutDate.Date - checkInDate.Date).Days;
+            var diff = checkOutDate.DayNumber - checkInDate.DayNumber;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost;
 
             return Result<decimal>.Ok(fullCost);
         }
 
-        public async Task<Result<decimal>> GetSignPrice(Guid apartmentId, DateTime checkInDate, DateTime checkOutDate)
+        public async Task<Result<decimal>> GetSignPrice(Guid apartmentId, DateOnly checkInDate, DateOnly checkOutDate)
         {
             decimal apartmentCost = await _db.Apartments
                 .Where(a => a.Id == apartmentId)
@@ -470,7 +470,7 @@ namespace SRM.Api.Services
             if (apartmentCost == 0) // no se encontro el departamento
                 return Result<decimal>.Fail("El departamento no existe.");
 
-            var diff = (checkOutDate.Date - checkInDate.Date).Days;
+            var diff = checkOutDate.DayNumber - checkInDate.DayNumber;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * apartmentCost * 0.1m;
 
@@ -487,7 +487,7 @@ namespace SRM.Api.Services
                 return Result<decimal>.Fail("La reserva no existe.");
 
             // sacar los dias desde la reserva ya creada porque el usuario podria pasar fechas que acorten la reserva
-            var diff = (reservation.CheckOutDate.Date - reservation.CheckInDate.Date).Days;
+            var diff = reservation.CheckOutDate.DayNumber - reservation.CheckInDate.DayNumber;
             var nights = Math.Max(diff, 1);
             var fullCost = nights * reservation.Apartment.Price;
 

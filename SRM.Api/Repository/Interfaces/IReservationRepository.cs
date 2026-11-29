@@ -6,6 +6,6 @@ namespace SRM.Api.Repository.Interfaces
 {
     public interface IReservationRepository
     {
-        public Task<Result<Reservation>> CreateReservation(Guid id, ReservationState state, DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId);
+        public Task<Result<Reservation>> CreateReservation(Guid id, ReservationState state, DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId);
     }
 }

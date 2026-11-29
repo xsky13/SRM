@@ -137,7 +137,7 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
         return apartment.Id;
     }
 
-    private static async Task<Guid> CreateReservationAsync(HttpClient client, Guid apartmentId, DateTime checkInDate, DateTime checkOutDate)
+    private static async Task<Guid> CreateReservationAsync(HttpClient client, Guid apartmentId, DateOnly checkInDate, DateOnly checkOutDate)
     {
         var response = await client.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
         {
@@ -156,7 +156,7 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
         return reservation.Id;
     }
 
-    private static async Task<Guid> CreateReservationNoAuthAsync(HttpClient client, Guid apartmentId, DateTime checkInDate, DateTime checkOutDate)
+    private static async Task<Guid> CreateReservationNoAuthAsync(HttpClient client, Guid apartmentId, DateOnly checkInDate, DateOnly checkOutDate)
     {
         var response = await client.PostAsJsonAsync("/api/Reservation", new CreateReservationRequestDto
         {
@@ -186,8 +186,8 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
         var response = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
         {
             ApartmentId = apartmentId,
-            CheckInDate = new DateTime(2026, 10, 17),
-            CheckOutDate = new DateTime(2026, 10, 20)
+            CheckInDate = new DateOnly(2027, 3, 17),
+            CheckOutDate = new DateOnly(2027, 3, 20)
         });
 
         var body = await response.Content.ReadAsStringAsync();
@@ -206,13 +206,13 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
 
         using var userClient = await CreateUserClientAsync();
 
-        await CreateReservationNoAuthAsync(userClient, apartmentId, new DateTime(2026, 10, 17), new DateTime(2026, 10, 20));
+        await CreateReservationNoAuthAsync(userClient, apartmentId, new DateOnly(2027, 3, 17), new DateOnly(2027, 3, 20));
 
         var overlapResponse = await userClient.PostAsJsonAsync("/api/Reservation/with_auth", new CreateReservationRequestDto
         {
             ApartmentId = apartmentId,
-            CheckInDate = new DateTime(2026, 10, 18),
-            CheckOutDate = new DateTime(2026, 10, 22)
+            CheckInDate = new DateOnly(2027, 3, 18),
+            CheckOutDate = new DateOnly(2027, 3, 22)
         });
 
         var overlapBody = await overlapResponse.Content.ReadAsStringAsync();
@@ -226,7 +226,7 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
         var apartmentId = await CreateApartmentAsync(adminClient);
 
         using var userAClient = await CreateUserClientAsync();
-        var reservationId = await CreateReservationAsync(userAClient, apartmentId, new DateTime(2026, 10, 17), new DateTime(2026, 10, 20));
+        var reservationId = await CreateReservationAsync(userAClient, apartmentId, new DateOnly(2027, 3, 17), new DateOnly(2027, 3, 20));
 
         using var userBClient = await CreateUserClientAsync();
         var response = await userBClient.GetAsync($"/api/Reservation/{reservationId}");
@@ -238,12 +238,11 @@ public class ReservationIntegrationTests : IClassFixture<CustomWebApplicationFac
     [Fact]
     public async Task CancelReservation_ByOwner_ReturnsSuccess()
     {
-        // BUG CONOCIDO: Lógica invertida
         using var adminClient = await CreateAdminClientAsync();
         var apartmentId = await CreateApartmentAsync(adminClient);
 
         using var userClient = await CreateUserClientAsync();
-        var reservationId = await CreateReservationAsync(userClient, apartmentId, new DateTime(2026, 11, 17), new DateTime(2026, 11, 20));
+        var reservationId = await CreateReservationAsync(userClient, apartmentId, new DateOnly(2027, 3, 17), new DateOnly(2027, 3, 20));
 
         var response = await userClient.PostAsync($"/api/Reservation/cancel/{reservationId}", null);
         var body = await response.Content.ReadAsStringAsync();
