@@ -142,8 +142,8 @@ namespace SRM.Api.Services
 
             return Result<UserListingDto>.Ok(user.ToListingDto());
         }
-        
-        public async Task<Result<PagedResponse<UserSearchDto>>> SearchUsersAsync(string? query, PaginationParameters filter)
+
+        public async Task<Result<PagedResponse<UserSearchDto>>> SearchUsersAsync(string? query, UserQueryParams filter)
         {
             if (filter.PageNumber < 1 || filter.PageNumber > 100_000)
                 return Result<PagedResponse<UserSearchDto>>.Fail("La pagina debe ser mayor que 0.");
@@ -151,17 +151,21 @@ namespace SRM.Api.Services
             if (filter.PageSize < 1 || filter.PageSize > 50)
                 return Result<PagedResponse<UserSearchDto>>.Fail($"El tamaño de pagina debe estar entre 1 y {50}.");
 
-            var usersQuery = _db.AppUsers
-                .AsNoTracking()
-                .Select(u => new UserSearchDto
-                {
-                    Id = u.Id,
-                    Name = u.Name,
-                    LastName = u.LastName,
-                    Email = u.Email,
-                    Telefono = u.Telefono,
-                    Usertype = u.Usertype
-                });
+            IQueryable<AppUser> usersQuery = _db.AppUsers
+                .AsNoTracking();
+
+            if (filter.FilterGuests)
+                usersQuery = usersQuery.Where(u => u.Usertype != UserType.Guest);
+
+            var projectedQuery = usersQuery.Select(u => new UserSearchDto
+            {
+                Id = u.Id,
+                Name = u.Name,
+                LastName = u.LastName,
+                Email = u.Email,
+                Telefono = u.Telefono,
+                Usertype = u.Usertype
+            });
 
             var term = query?.Trim();
             if (!string.IsNullOrEmpty(term))
@@ -170,13 +174,13 @@ namespace SRM.Api.Services
                     return Result<PagedResponse<UserSearchDto>>.Fail("La busqueda es demasiado larga.");
 
                 var pattern = $"%{Escape.EscapeLike(term)}%";
-                usersQuery = usersQuery.Where(u =>
+                projectedQuery = projectedQuery.Where(u =>
                     EF.Functions.ILike(u.Name, pattern) ||
                     EF.Functions.ILike(u.LastName, pattern) ||
                     EF.Functions.ILike(u.Email, pattern));
             }
 
-            var response = await usersQuery
+            var response = await projectedQuery
                 .OrderBy(u => u.LastName).ThenBy(u => u.Name).ThenBy(u => u.Id)
                 .ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
 
@@ -205,14 +209,19 @@ namespace SRM.Api.Services
             return Result<UserListingDto>.Ok(user.ToListingDto());
         }
 
-        public async Task<PagedResponse<UserListingDto>> ListUsers(PaginationParameters filter)
+        public async Task<PagedResponse<UserListingDto>> ListUsers(UserQueryParams filter)
         {
-            var query = _db.AppUsers
+            IQueryable<AppUser> query = _db.AppUsers
                 .AsNoTracking()
-                .OrderBy(u => u.Id)
-                .Select(u => u.ToListingDto());
+                .OrderBy(u => u.Id);
 
-            var response = await query.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
+            if (filter.FilterGuests)
+                query = query.Where(u => u.Usertype != UserType.Guest);
+
+
+            var projectedQuery = query.Select(u => u.ToListingDto());
+
+            var response = await projectedQuery.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
 
             return response;
         }

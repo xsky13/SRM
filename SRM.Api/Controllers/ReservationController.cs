@@ -110,7 +110,7 @@ namespace SRM.Api.Controllers
 
         [Authorize]
         [HttpPost("admin_create")]
-        public async Task<ActionResult<Reservation>> AdminCreateReservation([FromBody] AdminCreateReservationDto request)
+        public async Task<ActionResult<ReservationListingDto>> AdminCreateReservation([FromBody] AdminCreateReservationDto request)
         {
             if (!User.IsInRole(UserType.Admin.ToString()))
                 return Forbid();

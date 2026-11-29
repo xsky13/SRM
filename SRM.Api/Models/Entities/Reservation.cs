@@ -40,5 +40,19 @@ namespace SRM.Api.Models.Entities
                 Payments = Payments?.Select(p => p.ToDto()).ToList() ?? []
             };
         }
+
+        public ReservationListingDto ToListingDto()
+        {
+            return new ReservationListingDto
+            {
+                Id = Id,
+                CheckInDate = CheckInDate,
+                CheckOutDate = CheckOutDate,
+                ApartmentId = ApartmentId,
+                ApartmentName = Apartment?.Name ?? "",
+                ReservationState = State,
+                IsDeleted = IsDeleted
+            };
+        }
     }
 }

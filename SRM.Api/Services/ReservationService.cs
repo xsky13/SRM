@@ -294,36 +294,36 @@ namespace SRM.Api.Services
             return Result<Reservation>.Ok(creationResult.Value!);
         }
 
-        public async Task<Result<Reservation>> AdminCreateReservationAsync(AdminCreateReservationDto request)
+        public async Task<Result<ReservationListingDto>> AdminCreateReservationAsync(AdminCreateReservationDto request)
         {
             var apartmentExists = await _db.Apartments.AnyAsync(a => a.Id == request.ApartmentId);
             if (!apartmentExists)
-                return Result<Reservation>.Fail("El departamento no existe.", 404);
+                return Result<ReservationListingDto>.Fail("El departamento no existe.", 404);
 
             if (request.EndDate.Date < request.StartDate.Date)
-                return Result<Reservation>.Fail("La fecha de salida no puede ser anterior a la de entrada.");
+                return Result<ReservationListingDto>.Fail("La fecha de salida no puede ser anterior a la de entrada.");
 
             var datesInvalid = await DatesAreInvalid(request.EndDate, request.StartDate, request.ApartmentId);
             if (datesInvalid)
-                return Result<Reservation>.Fail("Ya hay una reserva con estas fechas.");
+                return Result<ReservationListingDto>.Fail("Ya hay una reserva con estas fechas.");
 
             Guid userId;
 
             if (request.IsRegisteredUser)
             {
                 if (request.UserId == null)
-                    return Result<Reservation>.Fail("El usuario registrado es obligatorio.");
+                    return Result<ReservationListingDto>.Fail("El usuario registrado es obligatorio.");
 
                 var registeredUserExists = await _db.AppUsers.AnyAsync(u => u.Id == request.UserId.Value);
                 if (!registeredUserExists)
-                    return Result<Reservation>.Fail("El usuario no existe.", 404);
+                    return Result<ReservationListingDto>.Fail("El usuario no existe.", 404);
 
                 userId = request.UserId.Value;
             }
             else
             {
                 if (request.GuestUserInfo == null)
-                    return Result<Reservation>.Fail("La información del usuario Guest es obligatoria.");
+                    return Result<ReservationListingDto>.Fail("La información del usuario Guest es obligatoria.");
 
                 var guestInfo = request.GuestUserInfo;
                 if (string.IsNullOrWhiteSpace(guestInfo.FirstName) ||
@@ -331,15 +331,14 @@ namespace SRM.Api.Services
                     string.IsNullOrWhiteSpace(guestInfo.Telefono) ||
                     string.IsNullOrWhiteSpace(guestInfo.Email))
                 {
-                    return Result<Reservation>.Fail("Los datos del usuario Guest son obligatorios.");
+                    return Result<ReservationListingDto>.Fail("Los datos del usuario Guest son obligatorios.");
                 }
 
                 var email = guestInfo.Email.Trim();
                 var emailExists = await _db.AppUsers
-                    .IgnoreQueryFilters()
-                    .AnyAsync(u => u.Email.ToLower() == email.ToLower());
+                    .AnyAsync(u => u.Email.ToLower() == email.ToLower() && u.Usertype != UserType.Guest);
                 if (emailExists)
-                    return Result<Reservation>.Fail("Ya existe un usuario con ese email.");
+                    return Result<ReservationListingDto>.Fail("Ya existe un usuario con ese email.");
 
                 var guestUser = new AppUser
                 {
@@ -357,9 +356,9 @@ namespace SRM.Api.Services
             }
 
             var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.ConfirmedPaymentIncomplete, request.StartDate, request.EndDate, request.ApartmentId, userId);
-            if (!creationResult.Success) return creationResult; // -> retorna un tipo Result<Reservation>, se llama db.SaveChanges asi que se guarda cualquier cosa anterior
+            if (!creationResult.Success) return Result<ReservationListingDto>.Fail(creationResult.Error!); // -> se llama db.SaveChanges asi que se guarda cualquier cosa anterior
 
-            return Result<Reservation>.Ok(creationResult.Value!);
+            return Result<ReservationListingDto>.Ok(creationResult.Value!.ToListingDto()!);
 
             //var reservation = new Reservation
             //{

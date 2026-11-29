@@ -21,7 +21,7 @@ namespace SRM.Api.Services.Interfaces
         public Task<bool> DatesAreInvalid(DateTime checkOutDate, DateTime checkInDate, Guid apartmentId, Guid? excludeReservationId = null);
         public Task<Result<Reservation>> CreateReservation(DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId);
         public Task<Result<Reservation>> CreateAuthReservation(DateTime checkInDate, DateTime checkOutDate, Guid apartmentId, Guid userId);
-        public Task<Result<Reservation>> AdminCreateReservationAsync(AdminCreateReservationDto request);
+        public Task<Result<ReservationListingDto>> AdminCreateReservationAsync(AdminCreateReservationDto request);
 
         public Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByApartmentAdmin(Guid apartmentId, AdminReservationParameterQuery filter);
         public Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByUserAdmin(Guid userId, AdminReservationParameterQuery filter);
