@@ -1,5 +1,18 @@
 ﻿namespace SRM.Api.Utils
 {
+
+    public class Result
+    {
+        public bool Success { get; set; }
+        public string? Error { get; set; }
+        public int StatusCode { get; set; }
+
+        private Result() { }
+
+        public static Result Ok() => new() { Success = true, StatusCode = 200 };
+
+        public static Result Fail(string error, int code = 400) => new() { Success = false, Error = error, StatusCode = code };
+    }
     public class Result<T>
     {
         public bool Success { get; set; }
