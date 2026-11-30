@@ -223,7 +223,7 @@ namespace SRM.Api.Services
             var checkIn = checkInDate;
             var checkOut = checkOutDate;
 
-            if (checkIn < ArgentinaDate.Today() || checkOut <= checkIn)
+            if (checkOut <= checkIn)
                 return true;
 
             return await _db.Reservations.AnyAsync(r =>
@@ -698,6 +698,9 @@ namespace SRM.Api.Services
 
             if (filter.State != 0)
                 query = query.Where(r => r.State == filter.State);
+
+            if (filter.ApartmentId.HasValue)
+                query = query.Where(r => r.ApartmentId == filter.ApartmentId.Value);
 
             if (filter.IncludeDeleted)
                 query = query.IgnoreQueryFilters();
