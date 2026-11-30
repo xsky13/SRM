@@ -9,8 +9,12 @@ namespace SRM.Api.Models.Entities
         public DateOnly CheckInDate { get; set; }
         public DateOnly CheckOutDate { get; set; }
         public ReservationState State { get; set; }
+
         public DateTime CreatedAt { get; set; }
         public DateTime UpdatedAt { get; set; }
+
+        public bool HasConflict { get; set; } = false;
+        public Guid? ConflictId { get; set; }
 
         public bool IsDeleted { get; set; }
         public DateTime? DeletedOnUTC { get; set; }
@@ -34,6 +38,8 @@ namespace SRM.Api.Models.Entities
                 State = State,
                 UpdatedAt = UpdatedAt,
                 CreatedAt = CreatedAt,
+                HasConflict = HasConflict,
+                ConflictId = ConflictId,
                 AppUserId = AppUserId,
                 AppUser = AppUser?.ToListingDto(),
                 Apartment = Apartment?.ToListingDto(),

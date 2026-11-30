@@ -135,7 +135,7 @@ namespace SRM.Api.Services
                 query = query.Where(r => r.State == filter.State);
 
 
-            var dtoQuery= query.Select(r => new ReservationListingDto
+            var dtoQuery = query.Select(r => new ReservationListingDto
             {
                 Id = r.Id,
                 CheckInDate = r.CheckInDate,
@@ -716,6 +716,32 @@ namespace SRM.Api.Services
                 .ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
 
             return Result<PagedResponse<ReservationDetailDto>>.Ok(response);
+        }
+
+        public async Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId)
+        {
+            await _db.Reservations
+                .Where(r =>
+                    r.State != ReservationState.ConfirmedPaymentComplete &&
+                    r.State != ReservationState.ConfirmedPaymentIncomplete &&
+                    r.State != ReservationState.PaymentPending &&
+                    r.CheckOutDate > checkInDate &&
+                    r.CheckInDate < checkOutDate &&
+                    r.Id != reservationId) // no incluir a la reserva actual (que no conflictue con si misma)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(r => r.HasConflict, true)
+                    .SetProperty(r => r.ConflictId, reservationId)
+                );
+        }
+
+        public async Task UnmarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId)
+        {
+            await _db.Reservations
+                .Where(r => r.ConflictId == reservationId)
+                .ExecuteUpdateAsync(setters => setters
+                    .SetProperty(r => r.HasConflict, false)
+                    .SetProperty(r => r.ConflictId, (Guid?)null)
+                );
         }
     }
 }

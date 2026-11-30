@@ -27,6 +27,10 @@ namespace SRM.Api.Services.Interfaces
         public Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByUserAdmin(Guid userId, AdminReservationParameterQuery filter);
 
 
+        public Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId);
+        public Task UnmarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId);
+
+
         Task<Result<Reservation>> ValidateReservation(DateOnly newEndDate, DateOnly newStartDate, Guid reservationId, Guid userId);
 
         Task<Result<ReservationDetailDto>> EditOwnReservation(EditOwnReservationRequestNoPaymentDto request, Reservation reservation, Guid userId);
