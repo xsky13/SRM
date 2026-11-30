@@ -82,11 +82,7 @@ namespace SRM.Api.Services
 
                 return hasCountryCode
                     ? PhoneUtil.Format(number, PhoneNumberFormat.E164)
-                    : PhoneUtil.Format(number, PhoneNumberFormat.NATIONAL)
-                        .Replace(" ", "")
-                        .Replace("-", "")
-                        .Replace("(", "")
-                        .Replace(")", "");
+                    : PhoneUtil.GetNationalSignificantNumber(number);
             }
             catch (NumberParseException)
             {
