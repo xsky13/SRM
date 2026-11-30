@@ -56,15 +56,42 @@ namespace SRM.Api.Services
         }
 
 
+        //public string? NormalizePhone(string? phone)
+        //{
+        //    if (string.IsNullOrWhiteSpace(phone)) return null;
+        //    try
+        //    {
+        //        var number = PhoneUtil.Parse(phone, "AR");
+        //        return PhoneUtil.IsValidNumber(number) ? PhoneUtil.Format(number, PhoneNumberFormat.E164) : null;
+        //    }
+        //    catch (NumberParseException) { return null; }
+        //}
+
         public string? NormalizePhone(string? phone)
         {
-            if (string.IsNullOrWhiteSpace(phone)) return null;
+            if (string.IsNullOrWhiteSpace(phone))
+                return null;
+
             try
             {
+                bool hasCountryCode = phone.TrimStart().StartsWith('+');
+
                 var number = PhoneUtil.Parse(phone, "AR");
-                return PhoneUtil.IsValidNumber(number) ? PhoneUtil.Format(number, PhoneNumberFormat.E164) : null;
+                if (!PhoneUtil.IsValidNumber(number))
+                    return null;
+
+                return hasCountryCode
+                    ? PhoneUtil.Format(number, PhoneNumberFormat.E164)
+                    : PhoneUtil.Format(number, PhoneNumberFormat.NATIONAL)
+                        .Replace(" ", "")
+                        .Replace("-", "")
+                        .Replace("(", "")
+                        .Replace(")", "");
             }
-            catch (NumberParseException) { return null; }
+            catch (NumberParseException)
+            {
+                return null;
+            }
         }
 
         private static string NormalizeName(string s) =>
