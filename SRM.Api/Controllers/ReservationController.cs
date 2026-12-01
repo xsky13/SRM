@@ -275,5 +275,16 @@ namespace SRM.Api.Controllers
 
             return response.ToActionResult();
         }
+
+        [Authorize(Roles = "Admin")]
+        [HttpPost("uncancel/{reservationId}")]
+        public async Task<ActionResult<ReservationDetailDto>> UnancelReservation(Guid reservationId)
+        {
+            var response = await _reservationService.UncancelReservationAdmin(reservationId);
+
+            return response.ToActionResult();
+        }
+
+
     }
 }

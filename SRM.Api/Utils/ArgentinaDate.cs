@@ -46,7 +46,7 @@ public static class ArgentinaDate
         return nowUtc >= checkInUtc.AddHours(-24) && nowUtc < checkInUtc;
     }
 
-    public static bool IsBeforeCheckInStart(DateOnly checkInDate)
+    public static bool IsAfterCheckInStart(DateOnly checkInDate)
     {
         var localCheckIn = checkInDate.ToDateTime(new TimeOnly(CheckInHour, 0), DateTimeKind.Unspecified);
         var checkInUtc = TimeZoneInfo.ConvertTimeToUtc(localCheckIn, ArgentinaTimeZone);

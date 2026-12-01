@@ -15,7 +15,7 @@ using System.Globalization;
 
 namespace SRM.Api.Services
 {
-    public class ReservationService(AppDbContext _db, IBankService _bankService, IUserService _userService, IReservationRepository _reservationRepository, IMailService _mailService) : IReservationService
+    public class ReservationService(AppDbContext _db, IBankService _bankService, IUserService _userService, IReservationRepository _reservationRepository, IMailService _mailService, IPriceCalculationService _priceCalculationService) : IReservationService
     {
         public async Task<Result<ReservationDetailDto>> GetReservationById(Guid reservationId, Guid userId)
         {
@@ -629,7 +629,7 @@ namespace SRM.Api.Services
             if (ArgentinaDate.IsPast(reservation.CheckOutDate))
                 return Result<ReservationDetailDto>.Fail("No se pueden cancelar reservas pasadas.");
 
-            if (ArgentinaDate.IsBeforeCheckInStart(reservation.CheckInDate))
+            if (ArgentinaDate.IsAfterCheckInStart(reservation.CheckInDate))
                 return Result<ReservationDetailDto>.Fail($"No se puede cancelar: la reserva ya comenzó ({reservation.CheckInDate:dd/MM/yyyy}).");
 
             reservation.State = ReservationState.Cancelled;
@@ -680,17 +680,6 @@ namespace SRM.Api.Services
 
         public async Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByUserAdmin(Guid userId, AdminReservationParameterQuery filter)
         {
-            //var query = _db.Reservations
-            //    .Include(r => r.AppUser)
-            //    .Include(r => r.Apartment)
-            //    .Include(r => r.Payments)
-            //    .AsNoTracking()
-            //    .IgnoreQueryFilters()
-            //    .Where(r => r.AppUserId == userId)
-            //    .Select(r => r.ToReservationDetailDto());
-
-            //var response = await query.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
-
             var today = ArgentinaDate.Today();
             IQueryable<Reservation> query = _db.Reservations
                 .Where(r => r.AppUserId == userId)
@@ -749,6 +738,83 @@ namespace SRM.Api.Services
                     .SetProperty(r => r.HasConflict, false)
                     .SetProperty(r => r.ConflictId, (Guid?)null)
                 );
+        }
+
+        public async Task<Result<ReservationDetailDto>> UncancelReservationAdmin(Guid reservationId)
+        {
+            var reservation = await _db.Reservations.FindAsync(reservationId);
+            if (reservation == null) return Result<ReservationDetailDto>.Fail("No se encontro la reserva");
+
+            if (reservation.State != ReservationState.Cancelled)
+                return Result<ReservationDetailDto>.Fail("La reserva no se encuentra cancelada");
+
+            if (ArgentinaDate.IsAfterCheckInStart(reservation.CheckInDate))
+                return Result<ReservationDetailDto>.Fail("No puede descancelar una reserva después de que comienze.");
+
+            var datesAreInvalid = await DatesAreInvalid(reservation.CheckOutDate, reservation.CheckInDate, reservation.ApartmentId, reservation.Id);
+            if (datesAreInvalid)
+            {
+                // mark as conflicting so the frontend user can get a more descriptive error message
+                // get the offending reservation
+                var conflictingReservation = await _db.Reservations
+                   .Where(r =>
+                       r.ApartmentId == reservation.ApartmentId &&
+                       r.State == ReservationState.ConfirmedPaymentComplete &&
+                       r.State == ReservationState.ConfirmedPaymentIncomplete &&
+                       r.State == ReservationState.PaymentPending &&
+                       r.CheckOutDate > reservation.CheckInDate &&
+                       r.CheckInDate < reservation.CheckOutDate &&
+                       r.Id != reservationId) // no incluir a la reserva actual (que no conflictue con si misma)
+                   .Select(r => r.Id)
+                   .FirstOrDefaultAsync();
+
+                reservation.HasConflict = true;
+                reservation.ConflictId = conflictingReservation == Guid.Empty ? null : conflictingReservation;
+                await _db.SaveChangesAsync();
+
+                return Result<ReservationDetailDto>.Fail("Alguien ya reservo el departamento de la reserva en sus fechas de entrada y salida");
+            }
+
+            // change the state
+            // get payments
+            var payments = await _db.Payments
+                .Where(p => p.ReservationId == reservation.Id)
+                .Select(p => new { p.ReservationId, p.IsSign, p.Amount, p.PaymentStatus })
+                .ToListAsync();
+
+            var successfulPayments = payments
+                .Where(p => p.PaymentStatus == PaymentStatus.Approved)
+                .ToList();
+
+            var onlyPayedSign = successfulPayments.Any(p => p.IsSign) && successfulPayments.Count == 1;
+            var hasPendingPayment = payments.Any(p => p.PaymentStatus == PaymentStatus.Pending);
+
+            var fullCost = await _priceCalculationService.GetFullPrice(reservation.ApartmentId, reservation.CheckInDate, reservation.CheckOutDate);
+            if (!fullCost.Success) return Result<ReservationDetailDto>.Fail(fullCost.Error!);
+            var paymentSum = successfulPayments.Sum(p => p.Amount);
+
+            // checks
+            if (payments.Count == 0) reservation.State = ReservationState.NotConfirmed;
+            else if (hasPendingPayment) reservation.State = ReservationState.PaymentPending;
+            else if (onlyPayedSign) reservation.State = ReservationState.ConfirmedPaymentIncomplete;
+            else if (paymentSum == fullCost.Value) reservation.State = ReservationState.ConfirmedPaymentComplete;
+            else return Result<ReservationDetailDto>.Fail("Los pagos no tienen un formato correcto. Esta reserva no se puede descancelar");
+
+            // como se confirmo que la reserva tiene fechas validas, podemos actualizar los campos de conflicto
+            if (reservation.HasConflict)
+            {
+                reservation.HasConflict = false;
+                reservation.ConflictId = null;
+            }
+
+            try { await _db.SaveChangesAsync(); }
+            catch (DbUpdateException ex) when (ex.IsOverlap())
+            {
+                _db.ChangeTracker.Clear();
+                return Result<ReservationDetailDto>.Fail("Ya hay una reserva con estas fechas");
+            }
+
+            return Result<ReservationDetailDto>.Ok(reservation.ToReservationDetailDto());
         }
     }
 }

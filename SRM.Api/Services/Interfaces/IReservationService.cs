@@ -38,5 +38,6 @@ namespace SRM.Api.Services.Interfaces
 
         Task<Result<ReservationDetailDto>> CancelReservation(Guid reservationId, Guid userId);
         Task<Result<ReservationDetailDto>> AdminCancelReservationAsync(Guid reservationId);
+        Task<Result<ReservationDetailDto>> UncancelReservationAdmin(Guid reservationId);
     }
 }

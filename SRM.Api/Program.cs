@@ -120,6 +120,9 @@ builder.Services.AddScoped<IReservationService, ReservationService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IPriceCalculationService, PriceCalculationService>();
+
+
 //builder.Services.AddScoped<IMailService, SmtpMailService>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddSingleton<IMailService, QueuedMailService>();
