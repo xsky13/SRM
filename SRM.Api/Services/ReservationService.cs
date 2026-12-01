@@ -793,12 +793,18 @@ namespace SRM.Api.Services
             if (!fullCost.Success) return Result<ReservationDetailDto>.Fail(fullCost.Error!);
             var paymentSum = successfulPayments.Sum(p => p.Amount);
 
+            // TODO: TRANSACTION
+
             // checks
             if (payments.Count == 0) reservation.State = ReservationState.NotConfirmed;
             else if (hasPendingPayment) reservation.State = ReservationState.PaymentPending;
             else if (onlyPayedSign) reservation.State = ReservationState.ConfirmedPaymentIncomplete;
             else if (paymentSum == fullCost.Value) reservation.State = ReservationState.ConfirmedPaymentComplete;
             else return Result<ReservationDetailDto>.Fail("Los pagos no tienen un formato correcto. Esta reserva no se puede descancelar");
+
+            // marcar como reservado todo este espacio
+            if (reservation.State != ReservationState.NotConfirmed)
+                await MarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id, reservation.ApartmentId);
 
             // como se confirmo que la reserva tiene fechas validas, podemos actualizar los campos de conflicto
             if (reservation.HasConflict)
