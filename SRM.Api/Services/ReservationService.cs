@@ -759,9 +759,9 @@ namespace SRM.Api.Services
                 var conflictingReservation = await _db.Reservations
                    .Where(r =>
                        r.ApartmentId == reservation.ApartmentId &&
-                       r.State == ReservationState.ConfirmedPaymentComplete &&
-                       r.State == ReservationState.ConfirmedPaymentIncomplete &&
-                       r.State == ReservationState.PaymentPending &&
+                       (r.State == ReservationState.ConfirmedPaymentComplete ||
+                       r.State == ReservationState.ConfirmedPaymentIncomplete ||
+                       r.State == ReservationState.PaymentPending) &&
                        r.CheckOutDate > reservation.CheckInDate &&
                        r.CheckInDate < reservation.CheckOutDate &&
                        r.Id != reservationId) // no incluir a la reserva actual (que no conflictue con si misma)
