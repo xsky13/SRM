@@ -126,6 +126,9 @@ namespace SRM.Api.Services
             if (reservation == null)
                 return Result<PaymentDto>.Fail("No se encontro la reserva", 404);
 
+            if (reservation.HasConflict)
+                return Result<PaymentDto>.Fail("No se puede agregar pagos a reserva con conflictos de fecha");
+
             if (reservation.State != ReservationState.NotConfirmed && reservation.State != ReservationState.ConfirmedPaymentIncomplete)
                 return Result<PaymentDto>.Fail("No se puede agregar un pago a una reserva cancelada, completa, o con pago pendiente.");
 

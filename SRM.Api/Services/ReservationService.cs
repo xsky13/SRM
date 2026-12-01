@@ -730,6 +730,7 @@ namespace SRM.Api.Services
         {
             await _db.Reservations
                 .Where(r =>
+                    r.ApartmentId == apartmentId &&
                     r.State == ReservationState.NotConfirmed &&
                     r.CheckOutDate > checkInDate &&
                     r.CheckInDate < checkOutDate &&

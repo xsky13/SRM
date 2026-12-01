@@ -115,6 +115,17 @@ namespace SRM.Api.Controllers
             return response.ToActionResult();
         }
 
+        [Authorize(Roles = "Admin")]
+        [HttpPut("{id:guid}")]
+        public async Task<ActionResult<UserListingDto>> AdminUpdateUser([FromBody] UpdateUserRequestDto request, Guid id)
+        {
+            if (!User.IsInRole(UserType.Admin.ToString()))
+                return Forbid();
+
+            var response = await _userService.UpdateUser(id, request);
+            return response.ToActionResult();
+        }
+
         [Authorize]
         [HttpPut("password")]
         public async Task<ActionResult<bool>> UpdateUser([FromBody] UpdateUserPasswordRequestDto request)
