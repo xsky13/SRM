@@ -629,8 +629,8 @@ namespace SRM.Api.Services
             if (ArgentinaDate.IsPast(reservation.CheckOutDate))
                 return Result<ReservationDetailDto>.Fail("No se pueden cancelar reservas pasadas.");
 
-            if (ArgentinaDate.IsWithin24HoursOfCheckIn(reservation.CheckInDate))
-                return Result<ReservationDetailDto>.Fail($"No se puede cancelar: faltan menos de 24 hs para el check-in ({reservation.CheckInDate:dd/MM/yyyy}).");
+            if (ArgentinaDate.IsBeforeCheckInStart(reservation.CheckInDate))
+                return Result<ReservationDetailDto>.Fail($"No se puede cancelar: la reserva ya comenzó ({reservation.CheckInDate:dd/MM/yyyy}).");
 
             reservation.State = ReservationState.Cancelled;
             reservation.UpdatedAt = DateTime.UtcNow;
