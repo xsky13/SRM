@@ -67,6 +67,8 @@ namespace SRM.Api.Services
                                 reservation.CheckOutDate = payment.PendingCheckOutDate!.Value;
                                 reservation.State = ReservationState.ConfirmedPaymentComplete;
                             }
+
+                            await _reservationService.MarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id, reservation.ApartmentId);
                         }
                         else if (payment.IsSign)
                         {
@@ -159,6 +161,8 @@ namespace SRM.Api.Services
             reservation.State = ReservationState.ConfirmedPaymentComplete;
             reservation.UpdatedAt = DateTime.UtcNow;
 
+            await _reservationService.MarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id, reservation.ApartmentId);
+
             try
             {
                 await _db.SaveChangesAsync();
@@ -185,12 +189,16 @@ namespace SRM.Api.Services
             return Result<Reservation>.Ok(reservation);
         }
 
-        private static void ApplyPaymentOutcome(Reservation reservation, Payment payment, ReservationState approvedState, ReservationState? prevState)
+        private async Task ApplyPaymentOutcome(Reservation reservation, Payment payment, ReservationState approvedState, ReservationState? prevState)
         {
             switch (payment.PaymentStatus)
             {
                 case PaymentStatus.Approved:
                     reservation.State = approvedState; // puede ser ConfirmedPaymentIncomplete o ConfirmedPaymentComplete
+                    // si es pago de resto no hay que buscar fechas con conflictos, porque ya esta confirmada anteriormente
+                    // y supuestamente ya se hizo este chequeo
+                    if (prevState != null && prevState.Value != ReservationState.ConfirmedPaymentIncomplete)
+                        await _reservationService.MarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id, reservation.ApartmentId);
                     break;
                 case PaymentStatus.Rejected or PaymentStatus.Cancelled:
                     reservation.State = prevState ?? ReservationState.Cancelled;
@@ -262,7 +270,7 @@ namespace SRM.Api.Services
             }
 
             var payment = paymentResult.Value!;
-            ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentComplete, prevState);
+            await ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentComplete, prevState);
             try { await _db.SaveChangesAsync(); }
             catch (DbUpdateException ex) when (ex.IsOverlap())
             {
@@ -351,7 +359,7 @@ namespace SRM.Api.Services
 
 
             var payment = paymentResult.Value!;
-            ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentIncomplete, prevState); // Incomplete al aprobar
+            await ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentIncomplete, prevState); // Incomplete al aprobar
             try { await _db.SaveChangesAsync(); }
             catch (DbUpdateException ex) when (ex.IsOverlap())
             {
@@ -418,7 +426,7 @@ namespace SRM.Api.Services
             }
 
             Payment payment = paymentResult.Value!;
-            ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentComplete, prevState);
+            await ApplyPaymentOutcome(reservation, payment, ReservationState.ConfirmedPaymentComplete, prevState);
             await _db.SaveChangesAsync();
 
             if (payment.PaymentStatus == PaymentStatus.Approved)

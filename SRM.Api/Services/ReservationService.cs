@@ -3,7 +3,6 @@ using SRM.Api.Data;
 using SRM.Api.Models.Dto.Apartment;
 using SRM.Api.Models.Dto.Payment;
 using SRM.Api.Models.Dto.Reservation;
-using SRM.Api.Models.Dto.User;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
@@ -33,6 +32,8 @@ namespace SRM.Api.Services
                     State = r.State,
                     CreatedAt = r.CreatedAt,
                     UpdatedAt = r.UpdatedAt,
+                    HasConflict = r.HasConflict,
+                    ConflictId = r.ConflictId,
                     AppUserId = r.AppUserId,
                     AppUser = r.AppUser.ToListingDto(),
                     Payments = r.Payments.Select(p => p.ToDto()).ToList(),
@@ -90,7 +91,9 @@ namespace SRM.Api.Services
                     CheckInDate = r.CheckInDate,
                     CheckOutDate = r.CheckOutDate,
                     ApartmentId = r.ApartmentId,
-                    ReservationState = r.State
+                    ReservationState = r.State,
+                    HasConflict = r.HasConflict,
+                    ConflictId = r.ConflictId,
                 })
                 .ToListAsync();
 
@@ -115,9 +118,11 @@ namespace SRM.Api.Services
                     CheckOutDate = r.CheckOutDate,
                     ApartmentId = r.ApartmentId,
                     ReservationState = r.State,
-                    ApartmentName = r.Apartment.Name
+                    ApartmentName = r.Apartment.Name,
+                    HasConflict = r.HasConflict,
+                    ConflictId = r.ConflictId,
                 })
-                .OrderByDescending(r => r.CheckInDate);
+                .OrderByDescending(r => r.CheckInDate).ThenBy(r => r.Id);
 
             var response = await query.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
             return Result<PagedResponse<ReservationListingDto>>.Ok(response);
@@ -143,7 +148,9 @@ namespace SRM.Api.Services
                 ApartmentId = r.ApartmentId,
                 ReservationState = r.State,
                 ApartmentName = r.Apartment.Name,
-                IsDeleted = r.IsDeleted || r.Apartment.IsDeleted
+                IsDeleted = r.IsDeleted || r.Apartment.IsDeleted,
+                HasConflict = r.HasConflict,
+                ConflictId = r.ConflictId,
             }).OrderByDescending(r => r.CheckInDate).ThenBy(r => r.Id);
 
             var response = await dtoQuery.ToPagedResponseAsync(filter.PageNumber, filter.PageSize);
@@ -169,7 +176,9 @@ namespace SRM.Api.Services
                 ApartmentId = r.ApartmentId,
                 ReservationState = r.State,
                 ApartmentName = r.Apartment.Name,
-                IsDeleted = r.IsDeleted || r.Apartment.IsDeleted
+                IsDeleted = r.IsDeleted || r.Apartment.IsDeleted,
+                HasConflict = r.HasConflict,
+                ConflictId = r.ConflictId,
             }).OrderByDescending(r => r.CheckInDate).ThenBy(r => r.Id);
 
 
@@ -327,19 +336,6 @@ namespace SRM.Api.Services
                     return Result<ReservationListingDto>.Fail("La información del usuario Guest es obligatoria.");
 
                 var guestInfo = request.GuestUserInfo;
-                //if (string.IsNullOrWhiteSpace(guestInfo.FirstName) ||
-                //    string.IsNullOrWhiteSpace(guestInfo.LastName) ||
-                //    string.IsNullOrWhiteSpace(guestInfo.Telefono) ||
-                //    string.IsNullOrWhiteSpace(guestInfo.Email))
-                //{
-                //    return Result<ReservationListingDto>.Fail("Los datos del usuario Guest son obligatorios.");
-                //}
-
-                //var email = guestInfo.Email.Trim();
-                //var emailExists = await _db.AppUsers
-                //    .AnyAsync(u => u.Email.ToLower() == email.ToLower() && u.Usertype != UserType.Guest);
-                //if (emailExists)
-                //    return Result<ReservationListingDto>.Fail("Ya existe un usuario con ese email.");
 
                 var guestUser = new AppUser
                 {
@@ -360,8 +356,11 @@ namespace SRM.Api.Services
                 userId = guestUser.Id;
             }
 
-            var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.ConfirmedPaymentIncomplete, request.StartDate, request.EndDate, request.ApartmentId, userId);
+            var reservationId = Guid.NewGuid();
+            var creationResult = await _reservationRepository.CreateReservation(reservationId, ReservationState.ConfirmedPaymentIncomplete, request.StartDate, request.EndDate, request.ApartmentId, userId);
             if (!creationResult.Success) return Result<ReservationListingDto>.Fail(creationResult.Error!); // -> se llama db.SaveChanges asi que se guarda cualquier cosa anterior
+
+            await MarkConflictingRange(request.StartDate, request.EndDate, reservationId, creationResult.Value.ApartmentId);
 
             return Result<ReservationListingDto>.Ok(creationResult.Value!.ToListingDto()!);
 
@@ -547,6 +546,9 @@ namespace SRM.Api.Services
                         "Administrador"
                     );
 
+                    await MarkConflictingRange(request.NewStartDate, request.NewEndDate, reservation.Id, reservation.ApartmentId);
+
+
                     return Result<ReservationDetailDto>.Ok(reservation.ToReservationDetailDto());
 
                 case Models.Enums.PaymentStatus.Rejected or Models.Enums.PaymentStatus.Cancelled:
@@ -605,6 +607,9 @@ namespace SRM.Api.Services
             reservation.State = ReservationState.Cancelled;
             reservation.UpdatedAt = DateTime.UtcNow;
 
+            await UnmarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id);
+
+
             await _db.SaveChangesAsync();
 
             return Result<ReservationDetailDto>.Ok(reservation.ToReservationDetailDto());
@@ -629,6 +634,9 @@ namespace SRM.Api.Services
 
             reservation.State = ReservationState.Cancelled;
             reservation.UpdatedAt = DateTime.UtcNow;
+
+            await UnmarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id);
+
 
             await _db.SaveChangesAsync();
 
@@ -718,13 +726,11 @@ namespace SRM.Api.Services
             return Result<PagedResponse<ReservationDetailDto>>.Ok(response);
         }
 
-        public async Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId)
+        public async Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId, Guid apartmentId)
         {
             await _db.Reservations
                 .Where(r =>
-                    r.State != ReservationState.ConfirmedPaymentComplete &&
-                    r.State != ReservationState.ConfirmedPaymentIncomplete &&
-                    r.State != ReservationState.PaymentPending &&
+                    r.State == ReservationState.NotConfirmed &&
                     r.CheckOutDate > checkInDate &&
                     r.CheckInDate < checkOutDate &&
                     r.Id != reservationId) // no incluir a la reserva actual (que no conflictue con si misma)

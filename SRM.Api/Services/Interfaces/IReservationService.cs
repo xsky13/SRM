@@ -27,7 +27,7 @@ namespace SRM.Api.Services.Interfaces
         public Task<Result<PagedResponse<ReservationDetailDto>>> ListReservationsByUserAdmin(Guid userId, AdminReservationParameterQuery filter);
 
 
-        public Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId);
+        public Task MarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId, Guid apartmentId);
         public Task UnmarkConflictingRange(DateOnly checkInDate, DateOnly checkOutDate, Guid reservationId);
 
 

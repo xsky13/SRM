@@ -60,29 +60,29 @@ namespace SRM.Api.Controllers
 
 
 
-        [HttpPost]
-        public async Task<ActionResult<Reservation>> CreateReservation([FromBody] CreateReservationRequestDto request)
-        {
+        //[HttpPost]
+        //public async Task<ActionResult<Reservation>> CreateReservation([FromBody] CreateReservationRequestDto request)
+        //{
 
-            // encontrar el usuario a travez del token de autenticacion
-            var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
+        //    // encontrar el usuario a travez del token de autenticacion
+        //    var userId = User.FindFirst(ClaimTypes.NameIdentifier)?.Value;
 
-            if (userId == null)
-                return Unauthorized();
+        //    if (userId == null)
+        //        return Unauthorized();
 
-            var userGuid = Guid.Empty;
-            if (!Guid.TryParse(userId, out userGuid))
-                return BadRequest("Id invalido.");
+        //    var userGuid = Guid.Empty;
+        //    if (!Guid.TryParse(userId, out userGuid))
+        //        return BadRequest("Id invalido.");
 
-            // llamar al servicio de usuario para validad al usuario y obtener su guid
-            if (!await _userService.UserExists(userGuid))
-                return BadRequest("Usuario no encontrado.");
+        //    // llamar al servicio de usuario para validad al usuario y obtener su guid
+        //    if (!await _userService.UserExists(userGuid))
+        //        return BadRequest("Usuario no encontrado.");
 
-            var response = await _reservationService.CreateReservation(request.CheckInDate, request.CheckOutDate, request.ApartmentId, userGuid);
+        //    var response = await _reservationService.CreateReservation(request.CheckInDate, request.CheckOutDate, request.ApartmentId, userGuid);
 
-            return response.ToActionResult();
+        //    return response.ToActionResult();
 
-        }
+        //}
 
         [HttpPost("with_auth")]
         public async Task<ActionResult<Reservation>> CreateAuthReservation([FromBody] CreateReservationRequestDto request)
@@ -197,12 +197,15 @@ namespace SRM.Api.Controllers
             if (newNights <= oldNights)
             {
                 var result = await _reservationService.EditOwnReservation(request, reservation, userId.Value);
+                await _reservationService.UnmarkConflictingRange(result.Value.CheckInDate, result.Value.CheckOutDate, reservation.Id);
+
                 return result.ToActionResult();
             }
 
             if (reservation.State == Models.Enums.ReservationState.NotConfirmed)
             {
                 var result = await _reservationService.EditOwnReservation(request, reservation, userId.Value);
+                await _reservationService.MarkConflictingRange(result.Value.CheckInDate, result.Value.CheckOutDate, reservation.Id, reservation.ApartmentId);
                 return result.ToActionResult();
             }
 
@@ -240,6 +243,10 @@ namespace SRM.Api.Controllers
                     NewEndDate = request.NewEndDate,
                     NewStartDate = request.NewStartDate
                 }, reservation, userId.Value);
+
+                await _reservationService.UnmarkConflictingRange(request.NewStartDate, request.NewEndDate, reservation.Id);
+
+
                 return editResult.ToActionResult();
             }
 

@@ -14,6 +14,9 @@ namespace SRM.Api.Models.Dto.Reservation
         public string ApartmentName { get; set; }
         public ReservationState ReservationState { get; set; }
 
+        public bool HasConflict { get; set; }
+        public Guid? ConflictId { get; set; }
+
         public bool? IsDeleted { get; set; }
     }
 }

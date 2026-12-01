@@ -57,7 +57,9 @@ namespace SRM.Api.Models.Entities
                 ApartmentId = ApartmentId,
                 ApartmentName = Apartment?.Name ?? "",
                 ReservationState = State,
-                IsDeleted = IsDeleted
+                IsDeleted = IsDeleted,
+                HasConflict = HasConflict,
+                ConflictId = ConflictId,
             };
         }
     }
