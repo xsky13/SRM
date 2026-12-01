@@ -200,7 +200,7 @@ namespace SRM.Api.Services
                     reservation.State = approvedState; // puede ser ConfirmedPaymentIncomplete o ConfirmedPaymentComplete
                     // si es pago de resto no hay que buscar fechas con conflictos, porque ya esta confirmada anteriormente
                     // y supuestamente ya se hizo este chequeo
-                    if (prevState != null && prevState.Value != ReservationState.ConfirmedPaymentIncomplete)
+                    if (prevState == null || prevState.Value != ReservationState.ConfirmedPaymentIncomplete)
                         await _reservationService.MarkConflictingRange(reservation.CheckInDate, reservation.CheckOutDate, reservation.Id, reservation.ApartmentId);
                     break;
                 case PaymentStatus.Rejected or PaymentStatus.Cancelled:
