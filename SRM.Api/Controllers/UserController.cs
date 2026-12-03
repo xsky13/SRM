@@ -11,7 +11,7 @@ namespace SRM.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class UserController(IAuthService _authService, IUserService _userService) : ControllerBase
+    public class UserController(IAuthService _authService, IUserService _userService, IAdminFetcherService _admin) : ControllerBase
     {
         [Authorize]
         [HttpGet("me")]
@@ -168,5 +168,21 @@ namespace SRM.Api.Controllers
             });
             return Ok();
         }
+
+
+        [HttpGet("admin_email")]
+        public async Task<ActionResult<string>> GetAdminMail()
+        {
+            var response = await _admin.GetAdminEmail();
+            return Ok(response);
+        }
+
+        [HttpGet("admin_telefono")]
+        public async Task<ActionResult<string>> GetAdminTelefono()
+        {
+            var response = await _admin.GetAdminTelephone();
+            return response.ToActionResult();
+        }
+
     }
 }
