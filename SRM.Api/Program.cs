@@ -122,6 +122,7 @@ builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
 builder.Services.AddScoped<IPriceCalculationService, PriceCalculationService>();
 
+builder.Services.AddScoped<IAdminFetcherService, AdminFetcherService>();
 
 //builder.Services.AddScoped<IMailService, SmtpMailService>();
 builder.Services.AddSingleton<MailQueue>();

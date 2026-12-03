@@ -9,7 +9,15 @@ using System.Globalization;
 
 namespace SRM.Api.Services
 {
-    public class PaymentService(AppDbContext _db, IReservationService _reservationService, IBankService _bankService, IUserService _userService, ILogger<GlobalExceptionHandler> logger, IMailService _mailService) : IPaymentService
+    public class PaymentService(
+        AppDbContext _db, 
+        IReservationService _reservationService, 
+        IBankService _bankService, 
+        IUserService _userService, 
+        ILogger<GlobalExceptionHandler> logger, 
+        IMailService _mailService,
+        IAdminFetcherService _adminFetcherService
+    ) : IPaymentService
     {
         public async Task CardPaymentWebhook(PaymentWebhookRequest request)
         {
@@ -59,7 +67,7 @@ namespace SRM.Api.Services
                                 reservation.State = payment.PreviousReservationState ?? ReservationState.ConfirmedPaymentIncomplete;
 
                                 await _mailService.SendMail($"El pago de un usuario en la reserva {reservation.Id} fue completado despues de editar las fechas de una reserva, pero en el tiempo que el pago fue confirmado otra persona reservo esas fechas. Debe reembolzarlo con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("ADMIN_MAIL environment variable is not set."), "Administrador");
+                                    "Reembolzo al usuario", await _adminFetcherService.GetAdminEmail(), "Administrador");
                             }
                             else
                             {
@@ -85,8 +93,9 @@ namespace SRM.Api.Services
                     case PaymentStatus.Refunded or PaymentStatus.ChargedBack or PaymentStatus.InMediation:
                         logger.LogError("Pago {PaymentId} paso a {Status} (reserva {ReservationId}): requiere revision manual", payment.Id, newStatus, reservation.Id);
                         // TODO: avisar al admin, decidir que hacer con la reserva
+                        var adminEmail = await _adminFetcherService.GetAdminEmail();
                         await _mailService.SendMail($"El pago de un usuario en la reserva {reservation.Id} paso a un estado de {newStatus}",
-                                    "Pago rechazado", Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("ADMIN_MAIL environment variable is not set."), "Administrador");
+                                    "Pago rechazado", adminEmail, "Administrador");
 
                         break;
                 }
@@ -279,9 +288,10 @@ namespace SRM.Api.Services
             {
                 _db.ChangeTracker.Clear();
 
+                var adminEmail = await _adminFetcherService.GetAdminEmail();
                 var user = await _db.AppUsers.Select(u => new { u.Id, u.Email, u.Name }).Where(u => u.Id == reservation.AppUserId).FirstOrDefaultAsync();
                 await _mailService.SendMail($"Se efectuo un pago en la reserva {reservation.Id} del usuario con el correo {user.Email}, pero la reserva no se pudo hacer porque justo al momento de pagar, otro usuario la reservo. Debe reembolzar al usuario con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("ADMIN_MAIL environment variable is not set."), "Administrador");
+                                    "Reembolzo al usuario", adminEmail, "Administrador");
                 return Result<PaymentWithUserEmailDto>.Fail("Ya hay una reserva con estas fechas. El administrador lo estara reembolsando en breve.");
             }
 
@@ -298,11 +308,12 @@ namespace SRM.Api.Services
                     null
                 );
 
+                var adminEmail = await _adminFetcherService.GetAdminEmail();
                 await _mailService.SendMail(
                     $"Se efectuo un pago completo para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
                     $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Confirmación de reserva con pago completo",
-                    Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("Admin mail not found"),
+                    adminEmail,
                     "Administrador"
                 );
             }
@@ -368,11 +379,12 @@ namespace SRM.Api.Services
             {
                 _db.ChangeTracker.Clear();
 
+                var adminEmail = await _adminFetcherService.GetAdminEmail();
                 var user = await _db.AppUsers.Select(u => new { u.Id, u.Email, u.Name }).Where(u => u.Id == reservation.AppUserId).FirstOrDefaultAsync();
                 /*TODO: VALIDATE?*/
                 if (user != null)
                     await _mailService.SendMail($"Se efectuo un pago en la reserva {reservation.Id} del usuario con el correo {user.Email}, pero la reserva no se pudo hacer porque justo al momento de pagar, otro usuario la reservo. Debe reembolzar al usuario con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("ADMIN_MAIL environment variable is not set."), "Administrador");
+                                    "Reembolzo al usuario", adminEmail, "Administrador");
 
                 return Result<PaymentWithUserEmailDto>.Fail("Ya hay una reserva con estas fechas. El administrador lo estara reembolsando en breve.");
             }
@@ -390,11 +402,12 @@ namespace SRM.Api.Services
                     null
                 );
 
+                var adminEmail = await _adminFetcherService.GetAdminEmail();
                 await _mailService.SendMail(
                     $"Se efectuo un pago de seña para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
                     $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                     "Confirmación de reserva con seña",
-                    Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("Admin mail not found"),
+                    adminEmail,
                     "Administrador"
                 );
             }

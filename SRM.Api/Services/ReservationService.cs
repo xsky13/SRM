@@ -15,7 +15,15 @@ using System.Globalization;
 
 namespace SRM.Api.Services
 {
-    public class ReservationService(AppDbContext _db, IBankService _bankService, IUserService _userService, IReservationRepository _reservationRepository, IMailService _mailService, IPriceCalculationService _priceCalculationService) : IReservationService
+    public class ReservationService(
+        AppDbContext _db, 
+        IBankService _bankService, 
+        IUserService _userService, 
+        IReservationRepository _reservationRepository, 
+        IMailService _mailService, 
+        IPriceCalculationService _priceCalculationService,
+        IAdminFetcherService _adminFetcherService
+    ) : IReservationService
     {
         public async Task<Result<ReservationDetailDto>> GetReservationById(Guid reservationId, Guid userId)
         {
@@ -274,7 +282,7 @@ namespace SRM.Api.Services
             var creationResult = await _reservationRepository.CreateReservation(Guid.NewGuid(), ReservationState.PaymentPending, checkInDate, checkOutDate, apartmentId, userId);
             if (!creationResult.Success) return creationResult; // -> retorna un tipo Result<Reservation>
 
-            return Result<Reservation>.Ok(creationResult.Value);
+            return Result<Reservation>.Ok(creationResult.Value!);
         }
 
         public async Task<Result<Reservation>> CreateAuthReservation(DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId)
@@ -360,7 +368,7 @@ namespace SRM.Api.Services
             var creationResult = await _reservationRepository.CreateReservation(reservationId, ReservationState.ConfirmedPaymentIncomplete, request.StartDate, request.EndDate, request.ApartmentId, userId);
             if (!creationResult.Success) return Result<ReservationListingDto>.Fail(creationResult.Error!); // -> se llama db.SaveChanges asi que se guarda cualquier cosa anterior
 
-            await MarkConflictingRange(request.StartDate, request.EndDate, reservationId, creationResult.Value.ApartmentId);
+            await MarkConflictingRange(request.StartDate, request.EndDate, reservationId, creationResult.Value!.ApartmentId);
 
             return Result<ReservationListingDto>.Ok(creationResult.Value!.ToListingDto()!);
 
@@ -429,7 +437,7 @@ namespace SRM.Api.Services
 
             if (reservation.State == ReservationState.ConfirmedPaymentComplete)
             {
-                var adminMail = Environment.GetEnvironmentVariable("ADMIN_MAIL");
+                var adminMail = await _adminFetcherService.GetAdminEmail();
                 var totalPayed = await _db.Payments
                     .Where(p => p.ReservationId == reservation.Id && p.PaymentStatus == Models.Enums.PaymentStatus.Approved)
                     .SumAsync(p => p.Amount);
@@ -538,11 +546,12 @@ namespace SRM.Api.Services
                         null
                     );
 
+                    var adminMail = await _adminFetcherService.GetAdminEmail();
                     await _mailService.SendMail(
                         $"El usuario con id de {userId} (mail {request.Payer.Email}) modificó su estadía de la reserva {reservation.Id}. Las nuevas fechas son del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}. " +
                         $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
                         "Modificación de reserva",
-                        Environment.GetEnvironmentVariable("ADMIN_MAIL") ?? throw new InvalidOperationException("Admin mail not found"),
+                        adminMail,
                         "Administrador"
                     );
 
