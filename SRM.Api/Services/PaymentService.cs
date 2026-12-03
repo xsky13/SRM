@@ -343,7 +343,7 @@ namespace SRM.Api.Services
                 // check for conflicting dates
                 var conflicting = await _reservationService.DatesAreInvalid(reservation.CheckOutDate, reservation.CheckInDate, reservation.ApartmentId, reservation.Id);
                 if (conflicting)
-                    return Result<PaymentWithUserEmailDto>.Fail("Las fechas son invalidas.");
+                    return Result<PaymentWithUserEmailDto>.Fail("Las fechas son invalidas, o alguien ya confirmó una reserva en este plazo.");
 
                 reservation.State = ReservationState.PaymentPending; // lock down the reservation dates during payment so nobody else takes them.
             }
