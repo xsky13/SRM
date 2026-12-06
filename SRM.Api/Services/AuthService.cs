@@ -1,5 +1,6 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
+using Org.BouncyCastle.Crypto.Digests;
 using SRM.Api.Data;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
@@ -35,22 +36,29 @@ namespace SRM.Api.Services
             var passwordValidation = _userService.ValidatePassword(pwd);
             if (!passwordValidation.Success) return Result<string>.Fail(passwordValidation.Error!);
 
-            var newUser = new AppUser
+            // buscar usuario guest y conectar si existe
+            var user = await _db.AppUsers
+                .Where(u => u.Email == email && u.Usertype == UserType.Guest)
+                .FirstOrDefaultAsync();
+
+            if (user == null)
             {
-                Name = firstName,
-                LastName = lastName,
-                Email = email,
-                Telefono = telefono,
-                PwdHash = BCrypt.Net.BCrypt.HashPassword(pwd),
-                Usertype = UserType.User
-            };
+                user = new AppUser { Email = email };
+                _db.AppUsers.Add(user);
+            }
+            user.Name = firstName;
+            user.LastName = lastName;
+            user.Telefono = telefono;
+            user.PwdHash = BCrypt.Net.BCrypt.HashPassword(pwd);
+            user.Usertype = UserType.User;
+
 
             // validar datos de usuario (este metodo tambien limpia los campos)
-            var validateUserResult = await _userService.ValidateUser(newUser);
+            var validateUserResult = await _userService.ValidateUser(user);
             if (!validateUserResult.Success) return Result<string>.Fail(validateUserResult.Error!);
 
             // validate code
-            var validationResult = await _verificationCodeService.VerifyCode(newUser.Email, code);
+            var validationResult = await _verificationCodeService.VerifyCode(user.Email, code);
             if (!validationResult.Success) return Result<string>.Fail(validationResult.Error!);
 
             await using var tx = await _db.Database.BeginTransactionAsync();
@@ -60,7 +68,6 @@ namespace SRM.Api.Services
                 .ExecuteUpdateAsync(s => s.SetProperty(v => v.TimeVerified, DateTime.UtcNow));
             if (consumed == 0) return Result<string>.Fail("El codigo es incorrecto o vencio."); // otro request lo uso primero
 
-            _db.AppUsers.Add(newUser);
             try { await _db.SaveChangesAsync(); }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
             {
@@ -69,7 +76,7 @@ namespace SRM.Api.Services
 
             await tx.CommitAsync();
 
-            var token = _tokenService.CreateToken(newUser.Id, newUser.Email, newUser.Usertype);
+            var token = _tokenService.CreateToken(user.Id, user.Email, user.Usertype);
             return Result<string>.Ok(token.Value!);
         }
     }

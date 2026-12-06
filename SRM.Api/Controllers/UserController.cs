@@ -64,6 +64,14 @@ namespace SRM.Api.Controllers
         }
 
 
+        /* CHECK IF A USER HAS RESERVATIONS. used when registering, and informing the user that the accounts will connect*/
+        [HttpGet("has-reservations")]
+        public async Task<ActionResult<bool>> CheckUserReservations([FromQuery] string email)
+        {
+            var userHasReservations = await _userService.UserWithEmailHasReservations(email);
+            return Ok(userHasReservations);
+        }
+
         [HttpPost("register/send-code")]
         [EnableRateLimiting("send-code")]
         public async Task<ActionResult<VerificationCode>> SendCode([FromBody] SendCodeRequest request) =>

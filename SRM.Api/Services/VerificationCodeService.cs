@@ -1,14 +1,12 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SRM.Api.Data;
-//using SRM.Api.Data.Migrations;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Utils;
 using System.Security.Cryptography;
 using System.Text;
-using static Org.BouncyCastle.Crypto.Engines.SM2Engine;
 
 namespace SRM.Api.Services
 {

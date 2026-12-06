@@ -23,17 +23,17 @@ using System.Threading.RateLimiting;
 DotNetEnv.Env.Load(); // for tests
 
 /* UNCOMMENT THIS FOR MIGRATIONS TO WORK! */
-for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
-     directory is not null;
-     directory = directory.Parent)
-{
-    var envPath = Path.Combine(directory.FullName, ".env");
-    if (File.Exists(envPath))
-    {
-        DotNetEnv.Env.Load(envPath);
-        break;
-    }
-}
+//for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
+//     directory is not null;
+//     directory = directory.Parent)
+//{
+//    var envPath = Path.Combine(directory.FullName, ".env");
+//    if (File.Exists(envPath))
+//    {
+//        DotNetEnv.Env.Load(envPath);
+//        break;
+//    }
+//}
 
 
 MercadoPagoConfig.AccessToken = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN") ?? throw new InvalidOperationException("mp token not set");

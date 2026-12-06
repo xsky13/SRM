@@ -6,6 +6,6 @@
         public string ClientSecret { get; set; } = "";
         public string RefreshToken { get; set; } = "";
         public string SenderEmail { get; set; } = "";
-        public string SenderName { get; set; } = "SRM";
+        public string SenderName { get; set; } = "Reservas Moreno";
     }
 }

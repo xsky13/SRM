@@ -55,18 +55,6 @@ namespace SRM.Api.Services
             return newUser;
         }
 
-
-        //public string? NormalizePhone(string? phone)
-        //{
-        //    if (string.IsNullOrWhiteSpace(phone)) return null;
-        //    try
-        //    {
-        //        var number = PhoneUtil.Parse(phone, "AR");
-        //        return PhoneUtil.IsValidNumber(number) ? PhoneUtil.Format(number, PhoneNumberFormat.E164) : null;
-        //    }
-        //    catch (NumberParseException) { return null; }
-        //}
-
         public string? NormalizePhone(string? phone)
         {
             if (string.IsNullOrWhiteSpace(phone))
@@ -313,6 +301,15 @@ namespace SRM.Api.Services
             user.PwdHash = BCrypt.Net.BCrypt.HashPassword(newPwd);
             await _db.SaveChangesAsync();
             return Result<bool>.Ok(true);
+        }
+
+        public async Task<bool> UserWithEmailHasReservations(string email)
+        {
+            var user = await _db.AppUsers.FirstOrDefaultAsync(u => u.Email == email && u.Usertype == UserType.Guest);
+            var userId = user == null ? Guid.Empty : user.Id;
+
+            var reservationsExist = await _db.Reservations.AnyAsync(r => r.AppUserId == userId);
+            return reservationsExist;
         }
     }
 }
