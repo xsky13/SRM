@@ -276,8 +276,12 @@ namespace SRM.Api.Data.Migrations
                         .ValueGeneratedOnAdd()
                         .HasColumnType("uuid");
 
-                    b.Property<int>("Code")
+                    b.Property<int>("Attempts")
                         .HasColumnType("integer");
+
+                    b.Property<byte[]>("CodeHash")
+                        .IsRequired()
+                        .HasColumnType("bytea");
 
                     b.Property<DateTime>("DateCreated")
                         .HasColumnType("timestamp with time zone");

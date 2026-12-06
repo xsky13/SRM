@@ -6,6 +6,6 @@ namespace SRM.Api.Services.Interfaces
     public interface IVerificationCodeService
     {
         Task<Result<VerificationCode>> SendCode(string rawEmail);
-        Task<Result<VerificationCode>> VerifyCode(string email, int code);
+        Task<Result<VerificationCode>> VerifyCode(string email, string? code);
     }
 }

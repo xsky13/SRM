@@ -1,6 +1,9 @@
 ﻿using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.RateLimiting;
+using SRM.Api.Models.Dto.Code;
 using SRM.Api.Models.Dto.User;
+using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
 using SRM.Api.Services.Interfaces;
@@ -11,7 +14,7 @@ namespace SRM.Api.Controllers
 {
     [ApiController]
     [Route("api/[controller]")]
-    public class UserController(IAuthService _authService, IUserService _userService, IAdminFetcherService _admin) : ControllerBase
+    public class UserController(IAuthService _authService, IUserService _userService, IAdminFetcherService _admin, IVerificationCodeService _verificationCodeService) : ControllerBase
     {
         [Authorize]
         [HttpGet("me")]
@@ -60,11 +63,17 @@ namespace SRM.Api.Controllers
             return response.ToActionResult();
         }
 
+
+        [HttpPost("register/send-code")]
+        [EnableRateLimiting("send-code")]
+        public async Task<ActionResult<VerificationCode>> SendCode([FromBody] SendCodeRequest request) =>
+            (await _verificationCodeService.SendCode(request.Email)).ToActionResult();
+
         [HttpPost("register")]
         public async Task<ActionResult<string>> RegisterUser([FromBody] CreateUserRequestDto request)
         {
             // retorna el token
-            var result = await _authService.RegisterUser(request.FirstName, request.LastName, request.Telefono, request.Email, request.Pwd);
+            var result = await _authService.RegisterUser(request.FirstName, request.LastName, request.Telefono, request.Email, request.Pwd, request.Code);
             if (!result.Success) return BadRequest(new { Error = result.Error });
 
             Response.Cookies.Append("X-Access-Token", result.Value!, new CookieOptions

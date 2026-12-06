@@ -1,5 +1,6 @@
 using MercadoPago.Config;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
+using Microsoft.AspNetCore.HttpOverrides;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Diagnostics.HealthChecks;
 using Microsoft.Extensions.FileProviders;
@@ -17,19 +18,22 @@ using SRM.Api.Services.Interfaces;
 using SRM.Api.Services.Mail;
 using System.Text;
 using System.Text.Json;
+using System.Threading.RateLimiting;
 
 DotNetEnv.Env.Load(); // for tests
-//for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
-//     directory is not null;
-//     directory = directory.Parent)
-//{
-//    var envPath = Path.Combine(directory.FullName, ".env");
-//    if (File.Exists(envPath))
-//    {
-//        DotNetEnv.Env.Load(envPath);
-//        break;
-//    }
-//}
+
+/* UNCOMMENT THIS FOR MIGRATIONS TO WORK! */
+for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
+     directory is not null;
+     directory = directory.Parent)
+{
+    var envPath = Path.Combine(directory.FullName, ".env");
+    if (File.Exists(envPath))
+    {
+        DotNetEnv.Env.Load(envPath);
+        break;
+    }
+}
 
 
 MercadoPagoConfig.AccessToken = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN") ?? throw new InvalidOperationException("mp token not set");
@@ -210,7 +214,30 @@ hc.AddCheck(
     tags: new[] { "ready" }
 );
 
+
+
+// rate limiter for verification code
+builder.Services.AddRateLimiter(o =>
+{
+    o.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    o.AddPolicy("send-code", ctx => RateLimitPartition.GetFixedWindowLimiter(
+        ctx.Connection.RemoteIpAddress?.ToString() ?? "unknown",
+        _ => new FixedWindowRateLimiterOptions { PermitLimit = 5, Window = TimeSpan.FromMinutes(10) }));
+});
+
+// app: ForwardedHeaders ANTES de RateLimiter
+builder.Services.Configure<ForwardedHeadersOptions>(o =>
+{
+    o.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    o.KnownNetworks.Clear();
+    o.KnownProxies.Clear();
+});
+
+
 var app = builder.Build();
+
+app.UseForwardedHeaders(); // needed for render
+app.UseRateLimiter();
 
 var imagesPath = Path.Combine(builder.Environment.ContentRootPath, "Storage", "Images");
 Directory.CreateDirectory(imagesPath); // crear por las dudas

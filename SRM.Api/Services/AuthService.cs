@@ -1,15 +1,14 @@
-﻿using MercadoPago.Resource.User;
-using Microsoft.EntityFrameworkCore;
+﻿using Microsoft.EntityFrameworkCore;
+using Npgsql;
 using SRM.Api.Data;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Utils;
-using System.Text.RegularExpressions;
 
 namespace SRM.Api.Services
 {
-    public class AuthService(AppDbContext _db, ITokenService _tokenService, IUserService _userService) : IAuthService
+    public class AuthService(AppDbContext _db, ITokenService _tokenService, IUserService _userService, IVerificationCodeService _verificationCodeService) : IAuthService
     {
         public async Task<Result<string>> LoginUser(string email, string pwd)
         {
@@ -31,10 +30,10 @@ namespace SRM.Api.Services
             return Result<string>.Ok(token.Value!);
         }
 
-        public async Task<Result<string>> RegisterUser(string firstName, string lastName, string telefono, string email, string pwd)
+        public async Task<Result<string>> RegisterUser(string firstName, string lastName, string telefono, string email, string pwd, string code)
         {
             var passwordValidation = _userService.ValidatePassword(pwd);
-            if (!passwordValidation.Success) return Result<string>.Fail(passwordValidation!.Error);
+            if (!passwordValidation.Success) return Result<string>.Fail(passwordValidation.Error!);
 
             var newUser = new AppUser
             {
@@ -46,11 +45,29 @@ namespace SRM.Api.Services
                 Usertype = UserType.User
             };
 
+            // validar datos de usuario (este metodo tambien limpia los campos)
             var validateUserResult = await _userService.ValidateUser(newUser);
-            if (!validateUserResult.Success) return Result<string>.Fail(validateUserResult!.Error);
+            if (!validateUserResult.Success) return Result<string>.Fail(validateUserResult.Error!);
+
+            // validate code
+            var validationResult = await _verificationCodeService.VerifyCode(newUser.Email, code);
+            if (!validationResult.Success) return Result<string>.Fail(validationResult.Error!);
+
+            await using var tx = await _db.Database.BeginTransactionAsync();
+
+            var consumed = await _db.VerificationCodes
+                .Where(v => v.Id == validationResult.Value!.Id && v.TimeVerified == null)
+                .ExecuteUpdateAsync(s => s.SetProperty(v => v.TimeVerified, DateTime.UtcNow));
+            if (consumed == 0) return Result<string>.Fail("El codigo es incorrecto o vencio."); // otro request lo uso primero
 
             _db.AppUsers.Add(newUser);
-            await _db.SaveChangesAsync();
+            try { await _db.SaveChangesAsync(); }
+            catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
+            {
+                return Result<string>.Fail("Ya existe una cuenta con ese email."); // sin commit, el codigo no se consume
+            }
+
+            await tx.CommitAsync();
 
             var token = _tokenService.CreateToken(newUser.Id, newUser.Email, newUser.Usertype);
             return Result<string>.Ok(token.Value!);

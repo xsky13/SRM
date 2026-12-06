@@ -1,15 +1,21 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Npgsql;
 using SRM.Api.Data;
+//using SRM.Api.Data.Migrations;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Utils;
+using System.Security.Cryptography;
+using System.Text;
+using static Org.BouncyCastle.Crypto.Engines.SM2Engine;
 
 namespace SRM.Api.Services
 {
     public class VerificationCodeService(AppDbContext _db, IMailService _mailService) : IVerificationCodeService
     {
+        private static byte[] HashCode(string email, string code) => SHA256.HashData(Encoding.UTF8.GetBytes($"{email}:{code}"));
+
         public async Task<Result<VerificationCode>> SendCode(string rawEmail)
         {
             var emailVerificationResult = GlobalValidations.EmailValidation(rawEmail);
@@ -24,22 +30,19 @@ namespace SRM.Api.Services
             if (verificationCode != null && (now - verificationCode.DateCreated).Seconds < 60)
                 return Result<VerificationCode>.Fail("Espere por lo menos un minuto para reintentar mandar el codigo.");
 
-            var number = Random.Shared.Next(000000, 999999);
+            var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
             // create code in db
             if (verificationCode == null)
             {
                 verificationCode = new VerificationCode
                 {
-                    Code = number,
+                    Id = Guid.NewGuid(),
                     Email = email,
-                    DateCreated = DateTime.UtcNow,
-                    ExpiryTime = DateTime.UtcNow.AddMinutes(15),
-                    TimeVerified = null
                 };
                 _db.VerificationCodes.Add(verificationCode);
             }
             verificationCode.DateCreated = now;
-            verificationCode.Code = number;
+            verificationCode.CodeHash = HashCode(email, code);
             verificationCode.ExpiryTime = now.AddMinutes(15);
             verificationCode.TimeVerified = null;
 
@@ -51,19 +54,28 @@ namespace SRM.Api.Services
             }
 
             // use mail service to send
-            await _mailService.SendMail($"Tu codigo de verificacion es {number}. Vence en 15 minutos. Si no lo pediste, ignora este mensaje.", "Verificacion de email", email, null);
+            await _mailService.SendMail($"Tu codigo de verificacion es {code}. Vence en 15 minutos. Si no lo pediste, ignora este mensaje.", "Verificacion de email", email, null);
 
             // done?
             return Result<VerificationCode>.Ok(verificationCode);
         }
 
-        public async Task<Result<VerificationCode>> VerifyCode(string email, int code)
+        public async Task<Result<VerificationCode>> VerifyCode(string email, string? code)
         {
             var errorMessage = "Código inválido.";
 
-            var verificationCode = await _db.VerificationCodes.FirstOrDefaultAsync(vc => vc.Email == email && vc.Code == code);
-            if (verificationCode == null || verificationCode.TimeVerified == null || DateTime.UtcNow > verificationCode.ExpiryTime)
+            var verificationCode = await _db.VerificationCodes.FirstOrDefaultAsync(vc => vc.Email == email);
+            if (verificationCode == null || verificationCode.TimeVerified != null || DateTime.UtcNow > verificationCode.ExpiryTime || verificationCode.Attempts >= 5)
                 return Result<VerificationCode>.Fail(errorMessage);
+
+            var matches = CryptographicOperations.FixedTimeEquals(verificationCode.CodeHash, HashCode(email, code ?? ""));
+            if (!matches)
+            {
+                // atomico: dos intentos simultaneos no se pisan el contador
+                await _db.VerificationCodes.Where(x => x.Id == verificationCode.Id)
+                    .ExecuteUpdateAsync(s => s.SetProperty(x => x.Attempts, x => x.Attempts + 1));
+                return Result<VerificationCode>.Fail(errorMessage);
+            }
             return Result<VerificationCode>.Ok(verificationCode);
         }
     }

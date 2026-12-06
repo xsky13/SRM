@@ -9,5 +9,6 @@ namespace SRM.Api.Models.Dto.User
         public string Telefono { get; set; }
         public string Email { get; set; }
         public string Pwd { get; set; }
+        public string Code { get; set; }
     }
 }

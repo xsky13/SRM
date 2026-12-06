@@ -3,7 +3,8 @@
     public class VerificationCode
     {
         public Guid Id { get; set; }
-        public int Code { get; set; }
+        public byte[] CodeHash { get; set; } = [];
+        public int Attempts { get; set; }
         public string Email { get; set; } = "";
         public DateTime DateCreated { get; set; }
         public DateTime ExpiryTime { get; set; }
