@@ -26,5 +26,7 @@ namespace SRM.Api.Models.Dto.Payment
     {
         public DateOnly CheckInDate { get; set; }
         public DateOnly CheckOutDate { get; set; }
+
+        public string? Code { get; set; }
     }
 }

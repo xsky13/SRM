@@ -16,7 +16,8 @@ namespace SRM.Api.Services
         IUserService _userService, 
         ILogger<GlobalExceptionHandler> logger, 
         IMailService _mailService,
-        IAdminFetcherService _adminFetcherService
+        IAdminFetcherService _adminFetcherService,
+        IVerificationCodeService _verificationCodeService
     ) : IPaymentService
     {
         public async Task CardPaymentWebhook(PaymentWebhookRequest request)
@@ -224,6 +225,7 @@ namespace SRM.Api.Services
         }
 
 
+        /* THIS IS THE ONLY METHOD INVOLVED IN RECEIVING PAYMENTS FROM GUEST USERS */
         public async Task<Result<PaymentWithUserEmailDto>> ProcessFullPayment(CreatePaymentRequest request, Guid apartmentId, Guid? userId = null, Guid? reservationId = null)
         {
             Reservation reservation;
@@ -261,7 +263,19 @@ namespace SRM.Api.Services
                 if (!amountResult.Success) return Result<PaymentWithUserEmailDto>.Fail(amountResult.Error!);
                 amount = amountResult.Value;
 
-                userIdToUse = userId ?? _userService.CreateUser(email: request.Payer.Email).Id;
+                Guid? foundAccountId = null;
+                if (userId == null && request.Code != null)
+                {
+                    // si el usuario es nulo y el codigo no lo es, podemos intentar conectar con una cuenta registrada
+                    var checkCode = await _verificationCodeService.VerifyCode(request.Payer.Email, request.Code);
+                    if (!checkCode.Success) return Result<PaymentWithUserEmailDto>.Fail(checkCode.Error!);
+
+                    // codigo es valido, buscar cuenta para conectar
+                    var user = await _db.AppUsers.FirstOrDefaultAsync(u => u.Email == request.Payer.Email);
+                    if (user != null) foundAccountId = user.Id;
+                }
+
+                userIdToUse = userId ?? foundAccountId ?? _userService.CreateUser(email: request.Payer.Email).Id;
 
                 var reservationResult = await _reservationService.CreateReservation(request.CheckInDate, request.CheckOutDate, apartmentId, userIdToUse);
                 if (!reservationResult.Success) return Result<PaymentWithUserEmailDto>.Fail(reservationResult.Error!);

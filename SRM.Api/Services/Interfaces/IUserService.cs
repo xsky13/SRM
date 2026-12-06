@@ -18,7 +18,7 @@ namespace SRM.Api.Services.Interfaces
         Task<Result<bool>> UpdatePassword(string newPwd, string oldPwd, Guid userId);
         Task<Result<UserListingDto>> UpdateUser(Guid userId, UpdateUserRequestDto request);
 
-        Task<bool> UserWithEmailHasReservations(string email);
+        Task<bool> UserWithEmailHasReservations(string email, UserType? type = UserType.Guest);
 
         Task<bool> UserExists(Guid userId);
         Task<Result<UserListingDto>> GetUser(Guid userId);

@@ -20,8 +20,8 @@ namespace SRM.Api.Services
             if (!emailVerificationResult.Success) return Result<VerificationCode>.Fail(emailVerificationResult.Error!);
             var email = emailVerificationResult.Value!;
 
-            if (await _db.AppUsers.AnyAsync(u => u.Email == email && u.Usertype != UserType.Guest))
-                return Result<VerificationCode>.Fail("Ya existe una cuenta con ese email.");
+            //if (await _db.AppUsers.AnyAsync(u => u.Email == email && u.Usertype != UserType.Guest))
+            //    return Result<VerificationCode>.Fail("Ya existe una cuenta con ese email.");
 
             var now = DateTime.UtcNow;
             var verificationCode = await _db.VerificationCodes.FirstOrDefaultAsync(vc => vc.Email == email);

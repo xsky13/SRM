@@ -12,6 +12,10 @@ using System.Security.Claims;
 
 namespace SRM.Api.Controllers
 {
+    // quick for getting more than just email
+    public record UserReservationsQuery(string Email, bool SearchAccounts = false);
+
+
     [ApiController]
     [Route("api/[controller]")]
     public class UserController(IAuthService _authService, IUserService _userService, IAdminFetcherService _admin, IVerificationCodeService _verificationCodeService) : ControllerBase
@@ -66,9 +70,9 @@ namespace SRM.Api.Controllers
 
         /* CHECK IF A USER HAS RESERVATIONS. used when registering, and informing the user that the accounts will connect*/
         [HttpGet("has-reservations")]
-        public async Task<ActionResult<bool>> CheckUserReservations([FromQuery] string email)
+        public async Task<ActionResult<bool>> CheckUserReservations([FromQuery] UserReservationsQuery query)
         {
-            var userHasReservations = await _userService.UserWithEmailHasReservations(email);
+            var userHasReservations = await _userService.UserWithEmailHasReservations(query.Email, query.SearchAccounts ? UserType.User : UserType.Guest);
             return Ok(userHasReservations);
         }
 

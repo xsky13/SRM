@@ -303,9 +303,10 @@ namespace SRM.Api.Services
             return Result<bool>.Ok(true);
         }
 
-        public async Task<bool> UserWithEmailHasReservations(string email)
+        public async Task<bool> UserWithEmailHasReservations(string email, UserType? type = UserType.Guest)
         {
-            var user = await _db.AppUsers.FirstOrDefaultAsync(u => u.Email == email && u.Usertype == UserType.Guest);
+            email = email.Trim().ToLowerInvariant();
+            var user = await _db.AppUsers.FirstOrDefaultAsync(u => u.Email == email && u.Usertype == type);
             var userId = user == null ? Guid.Empty : user.Id;
 
             var reservationsExist = await _db.Reservations.AnyAsync(r => r.AppUserId == userId);
