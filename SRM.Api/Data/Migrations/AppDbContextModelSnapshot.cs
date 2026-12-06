@@ -270,6 +270,37 @@ namespace SRM.Api.Data.Migrations
                     b.ToTable("Tickets");
                 });
 
+            modelBuilder.Entity("SRM.Api.Models.Entities.VerificationCode", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<int>("Code")
+                        .HasColumnType("integer");
+
+                    b.Property<DateTime>("DateCreated")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Email")
+                        .IsRequired()
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<DateTime>("ExpiryTime")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<DateTime?>("TimeVerified")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("Email")
+                        .IsUnique();
+
+                    b.ToTable("VerificationCodes");
+                });
+
             modelBuilder.Entity("SRM.Api.Models.Entities.Image", b =>
                 {
                     b.HasOne("SRM.Api.Models.Entities.Apartment", "Apartment")

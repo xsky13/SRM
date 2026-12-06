@@ -1,0 +1,11 @@
+﻿using SRM.Api.Models.Entities;
+using SRM.Api.Utils;
+
+namespace SRM.Api.Services.Interfaces
+{
+    public interface IVerificationCodeService
+    {
+        Task<Result<VerificationCode>> SendCode(string rawEmail);
+        Task<Result<VerificationCode>> VerifyCode(string email, int code);
+    }
+}

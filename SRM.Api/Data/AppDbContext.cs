@@ -11,6 +11,7 @@ namespace SRM.Api.Data
         public DbSet<Payment> Payments { get; set; }
         public DbSet<Reservation> Reservations { get; set; }
         public DbSet<Ticket> Tickets { get; set; }
+        public DbSet<VerificationCode> VerificationCodes { get; set; }
 
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
@@ -100,6 +101,14 @@ namespace SRM.Api.Data
                 .WithOne(t => t.Payment)
                 .HasForeignKey<Payment>(p => p.TicketId)
                 .IsRequired(false);
+
+
+            // vc
+            modelBuilder.Entity<VerificationCode>(e =>
+            {
+                e.HasIndex(v => v.Email).IsUnique();
+                e.Property(v => v.Email).HasMaxLength(254);
+            });
         }
     }
 }

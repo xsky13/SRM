@@ -120,6 +120,7 @@ builder.Services.AddScoped<IReservationService, ReservationService>();
 builder.Services.AddScoped<ITokenService, TokenService>();
 builder.Services.AddScoped<IAuthService, AuthService>();
 builder.Services.AddScoped<IUserService, UserService>();
+builder.Services.AddScoped<IVerificationCodeService, VerificationCodeService>();
 builder.Services.AddScoped<IPriceCalculationService, PriceCalculationService>();
 
 builder.Services.AddScoped<IAdminFetcherService, AdminFetcherService>();
