@@ -25,7 +25,7 @@ namespace SRM.Api.Services
 
             var now = DateTime.UtcNow;
             var verificationCode = await _db.VerificationCodes.FirstOrDefaultAsync(vc => vc.Email == email);
-            if (verificationCode != null && (now - verificationCode.DateCreated).Seconds < 60)
+            if (verificationCode != null && (now - verificationCode.DateCreated).TotalSeconds < 60)
                 return Result<VerificationCode>.Fail("Espere por lo menos un minuto para reintentar mandar el codigo.");
 
             var code = RandomNumberGenerator.GetInt32(0, 1_000_000).ToString("D6");
