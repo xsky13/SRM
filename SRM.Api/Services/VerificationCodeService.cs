@@ -14,14 +14,15 @@ namespace SRM.Api.Services
     {
         private static byte[] HashCode(string email, string code) => SHA256.HashData(Encoding.UTF8.GetBytes($"{email}:{code}"));
 
-        public async Task<Result<VerificationCode>> SendCode(string rawEmail)
+        public async Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst = false)
         {
             var emailVerificationResult = GlobalValidations.EmailValidation(rawEmail);
             if (!emailVerificationResult.Success) return Result<VerificationCode>.Fail(emailVerificationResult.Error!);
             var email = emailVerificationResult.Value!;
 
-            //if (await _db.AppUsers.AnyAsync(u => u.Email == email && u.Usertype != UserType.Guest))
-            //    return Result<VerificationCode>.Fail("Ya existe una cuenta con ese email.");
+            // verification done only when registering users
+            if (checkEmailFirst && await _db.AppUsers.AnyAsync(u => u.Email == email && u.Usertype != UserType.Guest))
+                return Result<VerificationCode>.Fail("Ya existe una cuenta con ese email.");
 
             var now = DateTime.UtcNow;
             var verificationCode = await _db.VerificationCodes.FirstOrDefaultAsync(vc => vc.Email == email);

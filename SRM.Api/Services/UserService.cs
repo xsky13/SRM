@@ -146,8 +146,7 @@ namespace SRM.Api.Services
 
             if (await _db.AppUsers.AnyAsync(u =>
                 u.Email == user.Email &&
-                u.Id != excludeUserId &&
-                u.Usertype != UserType.Guest))
+                u.Id != excludeUserId))
             {
                 return Result<bool>.Fail("Ya existe un usuario con ese email.");
             }

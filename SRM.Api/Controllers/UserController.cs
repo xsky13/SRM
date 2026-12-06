@@ -79,7 +79,7 @@ namespace SRM.Api.Controllers
         [HttpPost("register/send-code")]
         [EnableRateLimiting("send-code")]
         public async Task<ActionResult<VerificationCode>> SendCode([FromBody] SendCodeRequest request) =>
-            (await _verificationCodeService.SendCode(request.Email)).ToActionResult();
+            (await _verificationCodeService.SendCode(request.Email, request.CheckEmailFirst)).ToActionResult();
 
         [HttpPost("register")]
         public async Task<ActionResult<string>> RegisterUser([FromBody] CreateUserRequestDto request)
