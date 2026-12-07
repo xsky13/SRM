@@ -31,6 +31,57 @@ namespace SRM.Api.Services
             return Result<string>.Ok(token.Value!);
         }
 
+        public async Task<Result<bool>> SendPasswordResetCode(string rawEmail)
+        {
+            var emailValidation = GlobalValidations.EmailValidation(rawEmail);
+            if (!emailValidation.Success) return Result<bool>.Fail(emailValidation.Error!);
+
+            var email = emailValidation.Value!;
+            var userExists = await _db.AppUsers.AnyAsync(user =>
+                user.Email == email && user.Usertype != UserType.Guest);
+            if (!userExists) return Result<bool>.Ok(true);
+
+            // Return the same response for unknown addresses and throttled requests.
+            await _verificationCodeService.SendPasswordResetCode(email);
+            return Result<bool>.Ok(true);
+        }
+
+        public async Task<Result<bool>> ResetPassword(string rawEmail, string code, string newPassword)
+        {
+            var passwordValidation = _userService.ValidatePassword(newPassword);
+            if (!passwordValidation.Success) return Result<bool>.Fail(passwordValidation.Error!);
+
+            var emailValidation = GlobalValidations.EmailValidation(rawEmail);
+            if (!emailValidation.Success) return Result<bool>.Fail("Código inválido o vencido.");
+            var email = emailValidation.Value!;
+            var user = await _db.AppUsers.FirstOrDefaultAsync(candidate =>
+                candidate.Email == email && candidate.Usertype != UserType.Guest);
+            if (user == null) return Result<bool>.Fail("Código inválido o vencido.");
+
+            var verificationResult = await _verificationCodeService.VerifyCode(email, code);
+            if (!verificationResult.Success) return Result<bool>.Fail("Código inválido o vencido.");
+
+            await using var tx = await _db.Database.BeginTransactionAsync();
+            var now = DateTime.UtcNow;
+            var verifiedCode = verificationResult.Value!;
+            var consumed = await _db.VerificationCodes
+                .Where(verificationCode =>
+                    verificationCode.Id == verifiedCode.Id &&
+                    verificationCode.DateCreated == verifiedCode.DateCreated &&
+                    verificationCode.TimeVerified == null &&
+                    verificationCode.ExpiryTime > now &&
+                    verificationCode.Attempts < 5)
+                .ExecuteUpdateAsync(update => update.SetProperty(
+                    verificationCode => verificationCode.TimeVerified,
+                    now));
+            if (consumed == 0) return Result<bool>.Fail("Código inválido o vencido.");
+
+            user.PwdHash = BCrypt.Net.BCrypt.HashPassword(newPassword);
+            await _db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return Result<bool>.Ok(true);
+        }
+
         public async Task<Result<string>> RegisterUser(string firstName, string lastName, string telefono, string email, string pwd, string code)
         {
             var passwordValidation = _userService.ValidatePassword(pwd);

@@ -15,7 +15,13 @@ namespace SRM.Api.Services
     {
         private static byte[] HashCode(string email, string code) => SHA256.HashData(Encoding.UTF8.GetBytes($"{email}:{code}"));
 
-        public async Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst = false)
+        public Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst = false) =>
+            SendCode(rawEmail, checkEmailFirst, false);
+
+        public Task<Result<VerificationCode>> SendPasswordResetCode(string rawEmail) =>
+            SendCode(rawEmail, false, true);
+
+        private async Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst, bool isPasswordReset)
         {
             var emailVerificationResult = GlobalValidations.EmailValidation(rawEmail);
             if (!emailVerificationResult.Success) return Result<VerificationCode>.Fail(emailVerificationResult.Error!);
@@ -45,6 +51,7 @@ namespace SRM.Api.Services
             verificationCode.CodeHash = HashCode(email, code);
             verificationCode.ExpiryTime = now.AddMinutes(15);
             verificationCode.TimeVerified = null;
+            verificationCode.Attempts = 0;
 
             try { await _db.SaveChangesAsync(); }
             catch (DbUpdateException ex) when (ex.InnerException is PostgresException { SqlState: PostgresErrorCodes.UniqueViolation })
@@ -54,13 +61,17 @@ namespace SRM.Api.Services
             }
 
             // use mail service to send
+            var subject = isPasswordReset ? "Restablecé tu contraseña" : "Verificá tu correo electrónico";
+            var message = isPasswordReset
+                ? "Ingresá este código para restablecer tu contraseña. Por seguridad, vence en 15 minutos. Si no solicitaste restablecerla, podés ignorar este mensaje."
+                : "Ingresá este código en la pantalla de registro para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje.";
             await _mailService.SendMail(
                 MailMessageFormatter.Create(
-                    "Verificá tu correo electrónico",
-                    "Ingresá este código en la pantalla de registro para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje.",
+                    subject,
+                    message,
                     ("Código de verificación", code),
                     ("Vigencia", "15 minutos")),
-                "Verificá tu correo electrónico",
+                subject,
                 email,
                 null);
 

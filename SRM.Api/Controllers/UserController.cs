@@ -82,6 +82,24 @@ namespace SRM.Api.Controllers
         public async Task<ActionResult<VerificationCode>> SendCode([FromBody] SendCodeRequest request) =>
             (await _verificationCodeService.SendCode(request.Email, request.CheckEmailFirst)).ToActionResult();
 
+        [HttpPost("password/forgot")]
+        [EnableRateLimiting("send-code")]
+        public async Task<ActionResult> SendPasswordResetCode([FromBody] SendCodeRequest request)
+        {
+            var result = await _authService.SendPasswordResetCode(request.Email);
+            if (!result.Success) return BadRequest(new { Error = result.Error });
+
+            return Ok(new { Message = "Si existe una cuenta asociada a ese email, recibirás un código para restablecer tu contraseña." });
+        }
+
+        [HttpPost("password/reset")]
+        [EnableRateLimiting("send-code")]
+        public async Task<ActionResult<bool>> ResetPassword([FromBody] ResetPasswordRequestDto request)
+        {
+            var result = await _authService.ResetPassword(request.Email, request.Code, request.NewPwd);
+            return result.ToActionResult();
+        }
+
         [HttpPost("register")]
         public async Task<ActionResult<string>> RegisterUser([FromBody] CreateUserRequestDto request)
         {
