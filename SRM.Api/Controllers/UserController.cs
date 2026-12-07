@@ -92,6 +92,14 @@ namespace SRM.Api.Controllers
             return Ok(new { Message = "Si existe una cuenta asociada a ese email, recibirás un código para restablecer tu contraseña." });
         }
 
+        [HttpPost("password/validate-code")]
+        [EnableRateLimiting("send-code")]
+        public async Task<ActionResult<bool>> ValidatePasswordResetCode([FromBody] VerifyPasswordResetCodeRequestDto request)
+        {
+            var result = await _authService.ValidatePasswordResetCode(request.Email, request.Code);
+            return result.ToActionResult();
+        }
+
         [HttpPost("password/reset")]
         [EnableRateLimiting("send-code")]
         public async Task<ActionResult<bool>> ResetPassword([FromBody] ResetPasswordRequestDto request)

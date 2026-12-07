@@ -46,6 +46,22 @@ namespace SRM.Api.Services
             return Result<bool>.Ok(true);
         }
 
+        public async Task<Result<bool>> ValidatePasswordResetCode(string rawEmail, string code)
+        {
+            var emailValidation = GlobalValidations.EmailValidation(rawEmail);
+            if (!emailValidation.Success) return Result<bool>.Fail("Código inválido o vencido.");
+
+            var email = emailValidation.Value!;
+            var userExists = await _db.AppUsers.AnyAsync(user =>
+                user.Email == email && user.Usertype != UserType.Guest);
+            if (!userExists) return Result<bool>.Fail("Código inválido o vencido.");
+
+            var verificationResult = await _verificationCodeService.VerifyCode(email, code);
+            return verificationResult.Success
+                ? Result<bool>.Ok(true)
+                : Result<bool>.Fail("Código inválido o vencido.");
+        }
+
         public async Task<Result<bool>> ResetPassword(string rawEmail, string code, string newPassword)
         {
             var passwordValidation = _userService.ValidatePassword(newPassword);
