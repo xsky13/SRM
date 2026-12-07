@@ -94,6 +94,7 @@ namespace SRM.Api.Controllers
                 HttpOnly = true,
                 Secure = true,
                 SameSite = SameSiteMode.None,
+                Path = "/",
                 Expires = DateTimeOffset.UtcNow.AddDays(7)
             });
 
@@ -116,6 +117,7 @@ namespace SRM.Api.Controllers
                 HttpOnly = true,
                 Secure = true,
                 SameSite = SameSiteMode.None,
+                Path = "/",
                 Expires = DateTimeOffset.UtcNow.AddDays(7)
             });
 
@@ -192,6 +194,13 @@ namespace SRM.Api.Controllers
         public async Task<ActionResult> Logout()
         {
             //Response.Cookies.Delete("X-Access-Token");
+            Response.Cookies.Delete("X-Access-Token", new CookieOptions
+            {
+                HttpOnly = true,
+                Secure = true,
+                SameSite = SameSiteMode.None,
+                Path = "/api/user"
+            });
             Response.Cookies.Delete("X-Access-Token", new CookieOptions
             {
                 HttpOnly = true,
