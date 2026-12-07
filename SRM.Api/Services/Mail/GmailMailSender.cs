@@ -54,7 +54,7 @@ namespace SRM.Api.Services.Mail
             email.Body = new BodyBuilder
             {
                 HtmlBody = mail.Body,
-                TextBody = mail.Body
+                TextBody = MailMessageFormatter.ToPlainText(mail.Body)
             }.ToMessageBody();
 
             using var stream = new MemoryStream();

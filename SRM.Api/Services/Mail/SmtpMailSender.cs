@@ -17,7 +17,11 @@ namespace SRM.Api.Services.Mail
             message.From.Add(new MailboxAddress("Reservas Moreno", FromAddress));
             message.To.Add(new MailboxAddress(mail.ToName ?? "Cliente", mail.To));
             message.Subject = mail.Title;
-            message.Body = new TextPart("plain") { Text = mail.Body };
+            message.Body = new BodyBuilder
+            {
+                HtmlBody = mail.Body,
+                TextBody = MailMessageFormatter.ToPlainText(mail.Body)
+            }.ToMessageBody();
 
             using var client = new SmtpClient { Timeout = 15_000 };
 

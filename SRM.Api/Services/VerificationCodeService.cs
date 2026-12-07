@@ -4,6 +4,7 @@ using SRM.Api.Data;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Services.Interfaces;
+using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
 using System.Security.Cryptography;
 using System.Text;
@@ -53,7 +54,15 @@ namespace SRM.Api.Services
             }
 
             // use mail service to send
-            await _mailService.SendMail($"Tu codigo de verificacion es {code}. Vence en 15 minutos. Si no lo pediste, ignora este mensaje.", "Verificacion de email", email, null);
+            await _mailService.SendMail(
+                MailMessageFormatter.Create(
+                    "Verificá tu correo electrónico",
+                    "Ingresá este código en la pantalla de registro para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje.",
+                    ("Código de verificación", code),
+                    ("Vigencia", "15 minutos")),
+                "Verificá tu correo electrónico",
+                email,
+                null);
 
             // done?
             return Result<VerificationCode>.Ok(verificationCode);

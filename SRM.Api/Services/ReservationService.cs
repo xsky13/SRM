@@ -8,6 +8,7 @@ using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
 using SRM.Api.Repository.Interfaces;
 using SRM.Api.Services.Interfaces;
+using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
 using SRM.Api.Utils.Extensions;
 using System.Globalization;
@@ -463,15 +464,34 @@ namespace SRM.Api.Services
                     await _db.SaveChangesAsync();
                 }
 
-                // notificar al administrador y usuario
-                await _mailService.SendMail(
-                    $"El usuario {reservation.AppUser.Email} (id {reservation.AppUser.Id}) acorto su reserva {reservation.Id}, que ya estaba pagada por completo. " +
-                    $"Debe devolverle la diferencia entre lo pagado y el costo de las nuevas fechas. Monto a devolver: ${owed}",
-                    "Devolucion al usuario", adminMail, "Administrador");
+                if (owed > 0)
+                {
+                    // notificar al administrador y usuario
+                    var culture = CultureInfo.GetCultureInfo("es-AR");
+                    await _mailService.SendMail(
+                        MailMessageFormatter.Create(
+                            "Revisar devolución por cambio de reserva",
+                            "El cliente acortó una reserva que ya estaba pagada. Revisá la diferencia entre el importe abonado y el nuevo costo, y coordiná la devolución correspondiente.",
+                            ("Reserva", reservation.Id.ToString()),
+                            ("Cliente", $"{reservation.AppUser.Name} {reservation.AppUser.LastName} ({reservation.AppUser.Email})"),
+                            ("Fechas anteriores", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Nuevas fechas", $"{request.NewStartDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {request.NewEndDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Diferencia calculada", owed.ToString("C", culture))),
+                        "Revisar devolución: reserva modificada",
+                        adminMail,
+                        "Administrador");
 
-                await _mailService.SendMail(
-                    $"Como acortaste una reserva ya pagada por completo, se te va a devolver la diferencia entre lo pagado y el costo de las nuevas fechas. Monto a devolver: ${owed}",
-                    "Devolucion de tu reserva", reservation.AppUser.Email, $"{reservation.AppUser.Name} {reservation.AppUser.LastName}");
+                    await _mailService.SendMail(
+                        MailMessageFormatter.Create(
+                            "Actualizamos tu reserva",
+                            "Acortaste una estadía que ya estaba pagada. La diferencia entre lo abonado y el nuevo costo corresponde a una devolución; nuestro equipo se encargará de coordinarla.",
+                            ("Reserva", reservation.Id.ToString()),
+                            ("Nuevas fechas", $"{request.NewStartDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {request.NewEndDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Importe de la diferencia", owed.ToString("C", culture))),
+                        "Actualización de tu reserva y devolución",
+                        reservation.AppUser.Email,
+                        $"{reservation.AppUser.Name} {reservation.AppUser.LastName}");
+                }
             }
 
 
@@ -539,18 +559,32 @@ namespace SRM.Api.Services
                     var culture = new CultureInfo("es-AR");
 
                     await _mailService.SendMail(
-                        $"Su pago para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado y su reserva fue modificada. " +
-                        $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                        "Modificación de reserva",
+                        MailMessageFormatter.Create(
+                            "¡Tu reserva fue actualizada!",
+                            "El pago fue aprobado y aplicamos las nuevas fechas a tu reserva.",
+                            ("Reserva", reservation.Id.ToString()),
+                            ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                            ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                            ("Importe aprobado", payment.Amount.ToString("C", culture))),
+                        "Reserva actualizada: fechas y pago confirmados",
                         request.Payer.Email,
                         null
                     );
 
                     var adminMail = await _adminFetcherService.GetAdminEmail();
                     await _mailService.SendMail(
-                        $"El usuario con id de {userId} (mail {request.Payer.Email}) modificó su estadía de la reserva {reservation.Id}. Las nuevas fechas son del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}. " +
-                        $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                        "Modificación de reserva",
+                        MailMessageFormatter.Create(
+                            "Se actualizaron las fechas de una reserva",
+                            "El cliente pagó el importe correspondiente y se aplicaron las nuevas fechas.",
+                            ("Reserva", reservation.Id.ToString()),
+                            ("Usuario", userId.ToString()),
+                            ("Correo del cliente", request.Payer.Email),
+                            ("Nuevas fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                            ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                            ("Importe aprobado", payment.Amount.ToString("C", culture))),
+                        "Reserva modificada: pago aprobado",
                         adminMail,
                         "Administrador"
                     );

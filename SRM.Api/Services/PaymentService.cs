@@ -4,6 +4,7 @@ using SRM.Api.Models.Dto.Payment;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Services.Interfaces;
+using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
 using System.Globalization;
 
@@ -53,6 +54,9 @@ namespace SRM.Api.Services
                 // hay que verificar si al hacer el pago hay que actualizar las fechas de la reserva, o su estado (con payment.PreviousReservationState)
                 // PreviousReservationState se usa en caso de error y tener que hacer fallback
                 var isDateChange = payment.PendingCheckInDate.HasValue && payment.PendingCheckOutDate.HasValue;
+                var requestedCheckInDate = payment.PendingCheckInDate;
+                var requestedCheckOutDate = payment.PendingCheckOutDate;
+                var dateChangeUnavailable = false;
 
                 switch (newStatus)
                 {
@@ -64,11 +68,21 @@ namespace SRM.Api.Services
                             if (unavailable)
                             {
                                 // el pago ya se cobro, quedan las fechas viejas y hay que reembolsar a mano
+                                dateChangeUnavailable = true;
                                 logger.LogError("Pago {PaymentId} aprobado pero las fechas nuevas de la reserva {ReservationId} ya no estan disponibles", payment.Id, reservation.Id);
                                 reservation.State = payment.PreviousReservationState ?? ReservationState.ConfirmedPaymentIncomplete;
 
-                                await _mailService.SendMail($"El pago de un usuario en la reserva {reservation.Id} fue completado despues de editar las fechas de una reserva, pero en el tiempo que el pago fue confirmado otra persona reservo esas fechas. Debe reembolzarlo con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", await _adminFetcherService.GetAdminEmail(), "Administrador");
+                                var culture = CultureInfo.GetCultureInfo("es-AR");
+                                await _mailService.SendMail(
+                                    MailMessageFormatter.Create(
+                                        "Pago aprobado; fechas no disponibles",
+                                        "El pago se aprobó después de que otra reserva ocupara las nuevas fechas. La reserva conserva sus fechas anteriores. Revisá el caso y gestioná manualmente la devolución del importe cobrado.",
+                                        ("Reserva", reservation.Id.ToString()),
+                                        ("Fechas solicitadas", $"{payment.PendingCheckInDate!.Value.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {payment.PendingCheckOutDate!.Value.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                                        ("Importe a devolver", payment.Amount.ToString("C", culture))),
+                                    "Acción requerida: devolución de un pago",
+                                    await _adminFetcherService.GetAdminEmail(),
+                                    "Administrador");
                             }
                             else
                             {
@@ -95,8 +109,24 @@ namespace SRM.Api.Services
                         logger.LogError("Pago {PaymentId} paso a {Status} (reserva {ReservationId}): requiere revision manual", payment.Id, newStatus, reservation.Id);
                         // TODO: avisar al admin, decidir que hacer con la reserva
                         var adminEmail = await _adminFetcherService.GetAdminEmail();
-                        await _mailService.SendMail($"El pago de un usuario en la reserva {reservation.Id} paso a un estado de {newStatus}",
-                                    "Pago rechazado", adminEmail, "Administrador");
+                        var statusDescription = newStatus switch
+                        {
+                            PaymentStatus.Refunded => "reembolsado",
+                            PaymentStatus.ChargedBack => "con contracargo",
+                            PaymentStatus.InMediation => "en mediación",
+                            _ => newStatus.ToString()
+                        };
+                        await _mailService.SendMail(
+                            MailMessageFormatter.Create(
+                                "El pago requiere revisión",
+                                "El proveedor de pagos informó un cambio que requiere que revises esta operación.",
+                                ("Reserva", reservation.Id.ToString()),
+                                ("Pago", payment.Id.ToString()),
+                                ("Estado", statusDescription),
+                                ("Importe", payment.Amount.ToString("C", CultureInfo.GetCultureInfo("es-AR")))),
+                            "Revisión requerida: actualización de pago",
+                            adminEmail,
+                            "Administrador");
 
                         break;
                 }
@@ -120,8 +150,38 @@ namespace SRM.Api.Services
                         return;
                     }
 
-                    await _mailService.SendMail($"El pago para su reserva desde {reservation.CheckInDate:dd/MM/yyyy} hasta {reservation.CheckOutDate:dd/MM/yyyy} fue aprobado",
-                          "Pago aprobado", user.Email, user.Name ?? "Reservador");
+                    var culture = CultureInfo.GetCultureInfo("es-AR");
+                    var isSignPayment = payment.IsSign;
+                    var messageHeading = dateChangeUnavailable
+                        ? "No pudimos aplicar el cambio de fechas"
+                        : isSignPayment ? "¡Tu seña fue aprobada!" : "¡Tu pago fue aprobado!";
+                    var messageBody = dateChangeUnavailable
+                        ? "El pago sí fue aprobado, pero otra persona reservó las fechas solicitadas antes de que pudiéramos aplicar el cambio. Tu reserva conserva sus fechas anteriores. El equipo de reservas revisará la operación y coordinará la devolución del importe cobrado."
+                        : isSignPayment
+                            ? "La reserva quedó confirmada con el pago de la seña. Si queda un saldo pendiente, podrás completar el pago desde tu cuenta."
+                            : "El pago fue aprobado y la reserva quedó confirmada.";
+                    var emailDetails = new List<(string Label, string Value)>
+                    {
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Fechas actuales", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe aprobado", payment.Amount.ToString("C", culture))
+                    };
+                    if (dateChangeUnavailable)
+                    {
+                        emailDetails.Insert(
+                            1,
+                            ("Fechas solicitadas", $"{requestedCheckInDate!.Value.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {requestedCheckOutDate!.Value.ToString("dd 'de' MMMM 'de' yyyy", culture)}"));
+                    }
+
+                    await _mailService.SendMail(
+                        MailMessageFormatter.Create(messageHeading, messageBody, emailDetails.ToArray()),
+                        dateChangeUnavailable
+                            ? "Importante: no pudimos aplicar el cambio de fechas"
+                            : isSignPayment ? "Seña aprobada: tu reserva está confirmada" : "Pago aprobado: tu reserva está confirmada",
+                        user.Email,
+                        user.Name ?? "Cliente");
 
                 }
             }
@@ -304,8 +364,18 @@ namespace SRM.Api.Services
 
                 var adminEmail = await _adminFetcherService.GetAdminEmail();
                 var user = await _db.AppUsers.Select(u => new { u.Id, u.Email, u.Name }).Where(u => u.Id == reservation.AppUserId).FirstOrDefaultAsync();
-                await _mailService.SendMail($"Se efectuo un pago en la reserva {reservation.Id} del usuario con el correo {user.Email}, pero la reserva no se pudo hacer porque justo al momento de pagar, otro usuario la reservo. Debe reembolzar al usuario con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", adminEmail, "Administrador");
+                var culture = CultureInfo.GetCultureInfo("es-AR");
+                await _mailService.SendMail(
+                    MailMessageFormatter.Create(
+                        "Pago recibido; fechas ya no disponibles",
+                        "El pago se procesó, pero otra persona confirmó una reserva para esas fechas antes de que esta operación pudiera guardarse. Revisá el caso y gestioná manualmente la devolución.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Correo del cliente", user?.Email ?? "No disponible"),
+                        ("Fechas solicitadas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Importe a devolver", payment.Amount.ToString("C", culture))),
+                    "Acción requerida: revisar pago y disponibilidad",
+                    adminEmail,
+                    "Administrador");
                 return Result<PaymentWithUserEmailDto>.Fail("Ya hay una reserva con estas fechas. El administrador lo estara reembolsando en breve.");
             }
 
@@ -315,18 +385,31 @@ namespace SRM.Api.Services
                 var culture = new CultureInfo("es-AR");
 
                 await _mailService.SendMail(
-                    $"Su pago para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                    "Pago aprobado",
+                    MailMessageFormatter.Create(
+                        "¡Tu reserva está confirmada!",
+                        "Tu pago fue aprobado y la reserva quedó confirmada. Estos son los datos de tu estadía:",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe aprobado", payment.Amount.ToString("C", culture))),
+                    "Reserva confirmada: pago aprobado",
                     request.Payer.Email,
                     null
                 );
 
                 var adminEmail = await _adminFetcherService.GetAdminEmail();
                 await _mailService.SendMail(
-                    $"Se efectuo un pago completo para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                    "Confirmación de reserva con pago completo",
+                    MailMessageFormatter.Create(
+                        "Nueva reserva con pago completo",
+                        "Se aprobó un pago completo y la reserva quedó confirmada.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Correo del cliente", request.Payer.Email),
+                        ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe", payment.Amount.ToString("C", culture))),
+                    "Nueva reserva confirmada: pago completo",
                     adminEmail,
                     "Administrador"
                 );
@@ -397,8 +480,20 @@ namespace SRM.Api.Services
                 var user = await _db.AppUsers.Select(u => new { u.Id, u.Email, u.Name }).Where(u => u.Id == reservation.AppUserId).FirstOrDefaultAsync();
                 /*TODO: VALIDATE?*/
                 if (user != null)
-                    await _mailService.SendMail($"Se efectuo un pago en la reserva {reservation.Id} del usuario con el correo {user.Email}, pero la reserva no se pudo hacer porque justo al momento de pagar, otro usuario la reservo. Debe reembolzar al usuario con el monto de {payment.Amount}",
-                                    "Reembolzo al usuario", adminEmail, "Administrador");
+                {
+                    var culture = CultureInfo.GetCultureInfo("es-AR");
+                    await _mailService.SendMail(
+                        MailMessageFormatter.Create(
+                            "Pago recibido; fechas ya no disponibles",
+                            "El pago de la seña se procesó, pero otra persona confirmó una reserva para esas fechas antes de que esta operación pudiera guardarse. Revisá el caso y gestioná manualmente la devolución.",
+                            ("Reserva", reservation.Id.ToString()),
+                            ("Correo del cliente", user.Email),
+                            ("Fechas solicitadas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                            ("Importe a devolver", payment.Amount.ToString("C", culture))),
+                        "Acción requerida: revisar pago y disponibilidad",
+                        adminEmail,
+                        "Administrador");
+                }
 
                 return Result<PaymentWithUserEmailDto>.Fail("Ya hay una reserva con estas fechas. El administrador lo estara reembolsando en breve.");
             }
@@ -409,18 +504,31 @@ namespace SRM.Api.Services
                 var culture = new CultureInfo("es-AR");
 
                 await _mailService.SendMail(
-                    $"Su pago de seña para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                    "Pago aprobado",
+                    MailMessageFormatter.Create(
+                        "¡Tu seña fue aprobada!",
+                        "La reserva quedó confirmada con el pago de la seña. Si queda un saldo pendiente, podrás completar el pago desde tu cuenta.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe de la seña", payment.Amount.ToString("C", culture))),
+                    "Seña aprobada: tu reserva está confirmada",
                     request.Payer.Email,
                     null
                 );
 
                 var adminEmail = await _adminFetcherService.GetAdminEmail();
                 await _mailService.SendMail(
-                    $"Se efectuo un pago de seña para la reserva con id de {reservation.Id} del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, con el mail {request.Payer.Email}. " +
-                    $"La entrada es el día seleccionado por la tarde, y la salida es el {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} por la mañana.",
-                    "Confirmación de reserva con seña",
+                    MailMessageFormatter.Create(
+                        "Nueva reserva con seña aprobada",
+                        "Se aprobó el pago de la seña y la reserva quedó confirmada.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Correo del cliente", request.Payer.Email),
+                        ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe de la seña", payment.Amount.ToString("C", culture))),
+                    "Nueva reserva confirmada: seña aprobada",
                     adminEmail,
                     "Administrador"
                 );
@@ -465,8 +573,15 @@ namespace SRM.Api.Services
                 var culture = new CultureInfo("es-AR");
 
                 await _mailService.SendMail(
-                    $"Su pago para la reserva del {reservation.CheckInDate.ToString("dd 'de' MMMM", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} fue aprobado.",
-                    "Pago aprobado",
+                    MailMessageFormatter.Create(
+                        "¡Tu pago fue aprobado!",
+                        "El pago del saldo pendiente fue aprobado. Tu reserva quedó pagada en su totalidad.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Fechas", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)} al {reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}"),
+                        ("Ingreso", $"{reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la tarde"),
+                        ("Salida", $"{reservation.CheckOutDate.ToString("dd 'de' MMMM 'de' yyyy", culture)}, por la mañana"),
+                        ("Importe aprobado", payment.Amount.ToString("C", culture))),
+                    "Saldo pagado: tu reserva está completa",
                     request.Payer.Email,
                     null
                 );
