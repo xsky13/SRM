@@ -16,6 +16,7 @@ namespace SRM.Api.Services.Interfaces
         Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null);
 
         Task<Result<bool>> UpdatePassword(string newPwd, string oldPwd, Guid userId);
+        Task<Result<bool>> UpdatePasswordAdmin(string newPwd, Guid userId);
         Task<Result<UserListingDto>> UpdateUser(Guid userId, UpdateUserRequestDto request);
 
         Task<bool> UserWithEmailHasReservations(string email, UserType? type = UserType.Guest);

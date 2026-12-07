@@ -302,6 +302,20 @@ namespace SRM.Api.Services
             return Result<bool>.Ok(true);
         }
 
+        public async Task<Result<bool>> UpdatePasswordAdmin(string newPwd, Guid userId)
+        {
+            var user = await _db.AppUsers.FindAsync(userId);
+            if (user == null) return Result<bool>.Fail("El usuario no existe");
+
+            var passwordValidation = ValidatePassword(newPwd);
+            if (!passwordValidation.Success)
+                return Result<bool>.Fail(passwordValidation.Error!);
+
+            user.PwdHash = BCrypt.Net.BCrypt.HashPassword(newPwd);
+            await _db.SaveChangesAsync();
+            return Result<bool>.Ok(true);
+        }
+
         public async Task<bool> UserWithEmailHasReservations(string email, UserType? type = UserType.Guest)
         {
             email = email.Trim().ToLowerInvariant();

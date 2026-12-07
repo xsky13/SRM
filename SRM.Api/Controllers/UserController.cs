@@ -1,4 +1,5 @@
-﻿using Microsoft.AspNetCore.Authorization;
+﻿using MercadoPago.Resource.User;
+using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.RateLimiting;
 using SRM.Api.Models.Dto.Code;
@@ -147,9 +148,20 @@ namespace SRM.Api.Controllers
             return response.ToActionResult();
         }
 
+        [Authorize(Roles = "Admin")]
+        [HttpPut("admin/password/{id:guid}")]
+        public async Task<ActionResult<bool>> AdminUpdateUserPassword([FromBody] UpdateUserPasswordRequestAdminDto request, Guid id)
+        {
+            if (!User.IsInRole(UserType.Admin.ToString()))
+                return Forbid();
+
+            var response = await _userService.UpdatePasswordAdmin(request.NewPwd, id);
+            return response.ToActionResult();
+        }
+
         [Authorize]
         [HttpPut("password")]
-        public async Task<ActionResult<bool>> UpdateUser([FromBody] UpdateUserPasswordRequestDto request)
+        public async Task<ActionResult<bool>> UpdateUserPassword([FromBody] UpdateUserPasswordRequestDto request)
         {
             var userId = User.GetUserId();
             if (userId == null) return Unauthorized();
