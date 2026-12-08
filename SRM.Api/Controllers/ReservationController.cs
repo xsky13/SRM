@@ -285,6 +285,13 @@ namespace SRM.Api.Controllers
             return response.ToActionResult();
         }
 
+        [HttpPost("send-reminder")]
+        public async Task<ActionResult> SendReminder()
+        {
+            await _reservationService.SendReminderMails();
+            return Ok();
+        }
+
 
     }
 }

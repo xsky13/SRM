@@ -12,16 +12,17 @@ using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
 using SRM.Api.Utils.Extensions;
 using System.Globalization;
+using System.Text.RegularExpressions;
 
 
 namespace SRM.Api.Services
 {
     public class ReservationService(
-        AppDbContext _db, 
-        IBankService _bankService, 
-        IUserService _userService, 
-        IReservationRepository _reservationRepository, 
-        IMailService _mailService, 
+        AppDbContext _db,
+        IBankService _bankService,
+        IUserService _userService,
+        IReservationRepository _reservationRepository,
+        IMailService _mailService,
         IPriceCalculationService _priceCalculationService,
         IAdminFetcherService _adminFetcherService
     ) : IReservationService
@@ -864,6 +865,43 @@ namespace SRM.Api.Services
             }
 
             return Result<ReservationDetailDto>.Ok(reservation.ToReservationDetailDto());
+        }
+
+        public async Task SendReminderMails()
+        {
+            var today = ArgentinaDate.Today();
+            var reservations = await _db.Reservations
+                .Include(r => r.AppUser)
+                .Where(r =>
+                    !r.ReminderSent &&
+                    (r.State == ReservationState.ConfirmedPaymentComplete ||
+                     r.State == ReservationState.ConfirmedPaymentIncomplete) &&
+                    r.CheckInDate >= today &&
+                    r.CheckInDate <= today.AddDays(1))
+                .ToListAsync();
+
+            foreach (var reservation in reservations)
+            {
+                if (!ArgentinaDate.IsWithin24HoursOfCheckIn(reservation.CheckInDate))
+                    continue;
+
+                var culture = CultureInfo.GetCultureInfo("es-AR");
+                var checkIn = reservation.CheckInDate.ToString("dd 'de' MMMM 'de' yyyy", culture);
+
+                await _mailService.SendMail(
+                    MailMessageFormatter.Create(
+                        "Faltan menos de 24 horas para tu check-in",
+                        $"Te recordamos que faltan menos de 24 horas para el ingreso a tu reserva. Te esperamos el {checkIn} a partir de las 15:00.",
+                        ("Reserva", reservation.Id.ToString()),
+                        ("Check-in", $"{checkIn} a partir de las 15:00")),
+                    "Recordatorio: tu check-in es en menos de 24 horas",
+                    reservation.AppUser.Email,
+                    reservation.AppUser.Name);
+
+                reservation.ReminderSent = true;
+            }
+
+            await _db.SaveChangesAsync();
         }
     }
 }
