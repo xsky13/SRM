@@ -15,6 +15,14 @@ namespace SRM.Api.Controllers
     [Route("api/[controller]")]
     public class ReservationController(IReservationService _reservationService, IUserService _userService, IPaymentService _paymentService) : ControllerBase
     {
+
+        [HttpPost("send-reminder")]
+        public async Task<ActionResult> SendReminder()
+        {
+            await _reservationService.SendReminderMails();
+            return Ok();
+        }
+
         [HttpGet("{id}")]
         public async Task<ActionResult<ReservationDetailDto>> GetByReservationId(string id) // uso string para el id, porque si uso guid y mando uno invalido va a fallar con error 400 sin mensjae especifico
         {
@@ -284,14 +292,6 @@ namespace SRM.Api.Controllers
 
             return response.ToActionResult();
         }
-
-        [HttpPost("send-reminder")]
-        public async Task<ActionResult> SendReminder()
-        {
-            await _reservationService.SendReminderMails();
-            return Ok();
-        }
-
 
     }
 }
