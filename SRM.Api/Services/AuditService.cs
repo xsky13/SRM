@@ -7,7 +7,7 @@ using SRM.Api.Utils.Extensions;
 
 namespace SRM.Api.Services
 {
-    public class AduitService(AppDbContext _db) : IAuditService
+    public class AuditService(AppDbContext _db) : IAuditService
     {
         public async Task<PagedResponse<AuditLog>> ReadAuditLog(PaginationParameters filter)
         {
