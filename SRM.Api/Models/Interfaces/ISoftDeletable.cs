@@ -1,4 +1,4 @@
-﻿namespace SRM.Api.Models
+﻿namespace SRM.Api.Models.Interfaces
 {
     public interface ISoftDeletable
     {

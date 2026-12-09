@@ -1,9 +1,10 @@
 ﻿using SRM.Api.Models.Dto.Reservation;
 using SRM.Api.Models.Enums;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Models.Entities
 {
-    public class Reservation
+    public class Reservation : ISoftDeletable, IAuditable
     {
         public Guid Id { get; set; } //
         public DateOnly CheckInDate { get; set; }

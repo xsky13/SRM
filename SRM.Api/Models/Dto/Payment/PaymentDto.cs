@@ -16,7 +16,7 @@ namespace SRM.Api.Models.Dto.Payment
         public PaymentStatus PaymentStatus { get; set; }
         public Guid ReservationId { get; set; }
         public Guid AppUserId { get; set; }
-        public Guid? TicketId { get; set; }
+        //public Guid? TicketId { get; set; }
     }
 
     public class PaymentWithUserEmailDto : PaymentDto

@@ -20,20 +20,20 @@ using System.Text;
 using System.Text.Json;
 using System.Threading.RateLimiting;
 
-DotNetEnv.Env.Load(); // for tests
+//DotNetEnv.Env.Load(); // for tests
 
 /* UNCOMMENT THIS FOR MIGRATIONS TO WORK! */
-//for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
-//     directory is not null;
-//     directory = directory.Parent)
-//{
-//    var envPath = Path.Combine(directory.FullName, ".env");
-//    if (File.Exists(envPath))
-//    {
-//        DotNetEnv.Env.Load(envPath);
-//        break;
-//    }
-//}
+for (DirectoryInfo? directory = new(Directory.GetCurrentDirectory());
+     directory is not null;
+     directory = directory.Parent)
+{
+    var envPath = Path.Combine(directory.FullName, ".env");
+    if (File.Exists(envPath))
+    {
+        DotNetEnv.Env.Load(envPath);
+        break;
+    }
+}
 
 
 MercadoPagoConfig.AccessToken = Environment.GetEnvironmentVariable("MP_ACCESS_TOKEN") ?? throw new InvalidOperationException("mp token not set");
@@ -100,12 +100,6 @@ builder.Services.AddCors(options =>
 });
 
 // Add services to the container.
-builder.Services.AddDbContext<AppDbContext>((sp, options) =>
-    options
-         .UseNpgsql(builder.Configuration.GetConnectionString("DatabaseConnectionString"))
-        //.UseNpgsql(databaseConnectionString)
-        .AddInterceptors(sp.GetRequiredService<SoftDeleteInterceptor>()));
-
 
 // convert incoming snake_case to camelCase
 builder.Services.AddControllers().AddJsonOptions(options =>
@@ -114,7 +108,18 @@ builder.Services.AddControllers().AddJsonOptions(options =>
 }); 
 
 builder.Services.AddEndpointsApiExplorer();
+
+// for db
+builder.Services.AddHttpContextAccessor();
 builder.Services.AddSingleton<SoftDeleteInterceptor>();
+builder.Services.AddSingleton<AuditInterceptor>();
+builder.Services.AddDbContext<AppDbContext>((sp, options) =>
+    options
+         .UseNpgsql(builder.Configuration.GetConnectionString("DatabaseConnectionString"))
+        //.UseNpgsql(databaseConnectionString)
+        .AddInterceptors(sp.GetRequiredService<SoftDeleteInterceptor>(),
+                         sp.GetRequiredService<AuditInterceptor>()));
+
 builder.Services.AddExceptionHandler<GlobalExceptionHandler>();
 
 builder.Services.AddScoped<IApartmentService, ApartmentService>();

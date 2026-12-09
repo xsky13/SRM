@@ -1,8 +1,9 @@
 ﻿using SRM.Api.Models.Dto.Images;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Models.Entities
 {
-    public class Image : ISoftDeletable
+    public class Image : ISoftDeletable, IAuditable
     {
         public Guid Id { get; set; }
         public string Url { get; set; } = string.Empty;

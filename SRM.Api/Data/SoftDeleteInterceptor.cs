@@ -1,7 +1,7 @@
 ﻿using Microsoft.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore.ChangeTracking;
 using Microsoft.EntityFrameworkCore.Diagnostics;
-using SRM.Api.Models;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Data
 {

@@ -1,9 +1,10 @@
 ﻿using SRM.Api.Models.Dto.Payment;
 using SRM.Api.Models.Enums;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Models.Entities
 {
-    public class Payment
+    public class Payment : IAuditable
     {
         public Guid Id { get; set; }
         public decimal Amount { get; set; }
@@ -25,8 +26,8 @@ namespace SRM.Api.Models.Entities
         public Guid AppUserId { get; set; }
         public AppUser AppUser { get; set; } = null!;
 
-        public Guid? TicketId { get; set; }
-        public Ticket? Ticket { get; set; }
+        //public Guid? TicketId { get; set; }
+        //public Ticket? Ticket { get; set; }
 
         public PaymentDto ToDto()
         {
@@ -41,7 +42,7 @@ namespace SRM.Api.Models.Entities
                 PaymentStatus = PaymentStatus,
                 ReservationId = ReservationId,
                 AppUserId = AppUserId,
-                TicketId = TicketId
+                //TicketId = TicketId
             };
         }
 
@@ -58,7 +59,7 @@ namespace SRM.Api.Models.Entities
                 PaymentStatus = PaymentStatus,
                 ReservationId = ReservationId,
                 AppUserId = AppUserId,
-                TicketId = TicketId,
+                //TicketId = TicketId,
                 Email = ""
             };
         }

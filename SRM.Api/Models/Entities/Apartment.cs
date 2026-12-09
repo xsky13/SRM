@@ -1,8 +1,9 @@
 ﻿using SRM.Api.Models.Dto.Apartment;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Models.Entities
 {
-    public class Apartment : ISoftDeletable
+    public class Apartment : ISoftDeletable, IAuditable
     {
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;

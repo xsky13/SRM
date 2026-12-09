@@ -1,9 +1,10 @@
 ﻿using SRM.Api.Models.Dto.User;
 using SRM.Api.Models.Enums;
+using SRM.Api.Models.Interfaces;
 
 namespace SRM.Api.Models.Entities
 {
-    public class AppUser : ISoftDeletable 
+    public class AppUser : ISoftDeletable, IAuditable
     {
         public Guid Id { get; set; }
         public string Name { get; set; } = string.Empty;

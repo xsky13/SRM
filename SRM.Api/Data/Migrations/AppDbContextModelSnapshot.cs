@@ -114,6 +114,55 @@ namespace SRM.Api.Data.Migrations
                     b.ToTable("AppUsers");
                 });
 
+            modelBuilder.Entity("SRM.Api.Models.Entities.AuditLog", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uuid");
+
+                    b.Property<string>("Action")
+                        .IsRequired()
+                        .HasMaxLength(20)
+                        .HasColumnType("character varying(20)");
+
+                    b.Property<string>("Changes")
+                        .HasColumnType("jsonb");
+
+                    b.Property<string>("EntityId")
+                        .IsRequired()
+                        .HasMaxLength(64)
+                        .HasColumnType("character varying(64)");
+
+                    b.Property<string>("EntityType")
+                        .IsRequired()
+                        .HasMaxLength(100)
+                        .HasColumnType("character varying(100)");
+
+                    b.Property<DateTime>("OccurredAt")
+                        .HasColumnType("timestamp with time zone");
+
+                    b.Property<string>("Origin")
+                        .HasColumnType("text");
+
+                    b.Property<string>("UserEmail")
+                        .HasMaxLength(254)
+                        .HasColumnType("character varying(254)");
+
+                    b.Property<Guid?>("UserId")
+                        .HasColumnType("uuid");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("OccurredAt")
+                        .IsDescending();
+
+                    b.HasIndex("UserId");
+
+                    b.HasIndex("EntityType", "EntityId");
+
+                    b.ToTable("AuditLogs");
+                });
+
             modelBuilder.Entity("SRM.Api.Models.Entities.Image", b =>
                 {
                     b.Property<Guid>("Id")
@@ -186,17 +235,11 @@ namespace SRM.Api.Data.Migrations
                     b.Property<Guid>("ReservationId")
                         .HasColumnType("uuid");
 
-                    b.Property<Guid?>("TicketId")
-                        .HasColumnType("uuid");
-
                     b.HasKey("Id");
 
                     b.HasIndex("AppUserId");
 
                     b.HasIndex("ReservationId");
-
-                    b.HasIndex("TicketId")
-                        .IsUnique();
 
                     b.ToTable("Payments");
                 });
@@ -253,24 +296,6 @@ namespace SRM.Api.Data.Migrations
                         .HasFilter("\"IsDeleted\" = false");
 
                     b.ToTable("Reservations");
-                });
-
-            modelBuilder.Entity("SRM.Api.Models.Entities.Ticket", b =>
-                {
-                    b.Property<Guid>("Id")
-                        .ValueGeneratedOnAdd()
-                        .HasColumnType("uuid");
-
-                    b.Property<DateTime>("DateSent")
-                        .HasColumnType("timestamp with time zone");
-
-                    b.Property<string>("Description")
-                        .IsRequired()
-                        .HasColumnType("text");
-
-                    b.HasKey("Id");
-
-                    b.ToTable("Tickets");
                 });
 
             modelBuilder.Entity("SRM.Api.Models.Entities.VerificationCode", b =>
@@ -333,15 +358,9 @@ namespace SRM.Api.Data.Migrations
                         .OnDelete(DeleteBehavior.Restrict)
                         .IsRequired();
 
-                    b.HasOne("SRM.Api.Models.Entities.Ticket", "Ticket")
-                        .WithOne("Payment")
-                        .HasForeignKey("SRM.Api.Models.Entities.Payment", "TicketId");
-
                     b.Navigation("AppUser");
 
                     b.Navigation("Reservation");
-
-                    b.Navigation("Ticket");
                 });
 
             modelBuilder.Entity("SRM.Api.Models.Entities.Reservation", b =>
@@ -380,11 +399,6 @@ namespace SRM.Api.Data.Migrations
             modelBuilder.Entity("SRM.Api.Models.Entities.Reservation", b =>
                 {
                     b.Navigation("Payments");
-                });
-
-            modelBuilder.Entity("SRM.Api.Models.Entities.Ticket", b =>
-                {
-                    b.Navigation("Payment");
                 });
 #pragma warning restore 612, 618
         }

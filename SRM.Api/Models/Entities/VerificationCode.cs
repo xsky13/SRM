@@ -1,6 +1,8 @@
-﻿namespace SRM.Api.Models.Entities
+﻿using SRM.Api.Models.Interfaces;
+
+namespace SRM.Api.Models.Entities
 {
-    public class VerificationCode
+    public class VerificationCode : IAuditable
     {
         public Guid Id { get; set; }
         public byte[] CodeHash { get; set; } = [];
