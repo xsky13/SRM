@@ -16,12 +16,15 @@ namespace SRM.Api.Services
         private static byte[] HashCode(string email, string code) => SHA256.HashData(Encoding.UTF8.GetBytes($"{email}:{code}"));
 
         public Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst = false) =>
-            SendCode(rawEmail, checkEmailFirst, false);
+            SendCode(rawEmail, checkEmailFirst, false, false);
+
+        public Task<Result<VerificationCode>> SendEmailResetCode(string rawEmail) =>
+            SendCode(rawEmail, false, false, true);
 
         public Task<Result<VerificationCode>> SendPasswordResetCode(string rawEmail) =>
-            SendCode(rawEmail, false, true);
+            SendCode(rawEmail, false, true, false);
 
-        private async Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst, bool isPasswordReset)
+        private async Task<Result<VerificationCode>> SendCode(string rawEmail, bool checkEmailFirst, bool isPasswordReset, bool isEmailChange)
         {
             var emailVerificationResult = GlobalValidations.EmailValidation(rawEmail);
             if (!emailVerificationResult.Success) return Result<VerificationCode>.Fail(emailVerificationResult.Error!);
@@ -61,10 +64,12 @@ namespace SRM.Api.Services
             }
 
             // use mail service to send
-            var subject = isPasswordReset ? "Restablecé tu contraseña" : "Verificá tu correo electrónico";
+            var subject = isPasswordReset ? "Restablecé tu contraseña" : isEmailChange ? "Cambia tu correo electrónico" : "Verificá tu correo electrónico";
             var message = isPasswordReset
                 ? "Ingresá este código para restablecer tu contraseña. Por seguridad, vence en 15 minutos. Si no solicitaste restablecerla, podés ignorar este mensaje."
-                : "Ingresá este código en la pantalla de registro para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje.";
+                : isEmailChange ?
+                    "Ingresá este código en la pantalla de actualización de cuenta para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje."
+                    : "Ingresá este código en la pantalla de registro para continuar. Por seguridad, vence en 15 minutos. Si no solicitaste un código, podés ignorar este mensaje.";
             await _mailService.SendMail(
                 MailMessageFormatter.Create(
                     subject,

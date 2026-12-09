@@ -154,14 +154,37 @@ namespace SRM.Api.Controllers
             #endif
         }
 
+
         [Authorize]
-        [HttpPut]
-        public async Task<ActionResult<UserListingDto>> UpdateUser([FromBody] UpdateUserRequestDto request)
+        [HttpPut("email/send-code")]
+        public async Task<ActionResult<bool>> SendCodeForEmailReset([FromBody] ChangeEmailRequestDto request)
         {
             var userId = User.GetUserId();
             if (userId == null) return Unauthorized();
 
-            var response = await _userService.UpdateUser(userId.Value, request);
+            var result = await _userService.SendCodeForEmailUpdate(userId.Value, request.Email);
+            return result.ToActionResult();
+        }
+
+        [Authorize]
+        [HttpPut("email/change")]
+        public async Task<ActionResult<bool>> ChangeEmail([FromBody] ChangeEmailWithCodeRequest request)
+        {
+            var userId = User.GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var result = await _userService.UpdateEmail(userId.Value, request.Email, request.Code);
+            return result.ToActionResult();
+        }
+
+        [Authorize]
+        [HttpPut]
+        public async Task<ActionResult<UserListingDto>> UpdateUser([FromBody] UserUpdateOwnAccountRequestDto request)
+        {
+            var userId = User.GetUserId();
+            if (userId == null) return Unauthorized();
+
+            var response = await _userService.UpdateUserExcludingEmail(userId.Value, request);
             return response.ToActionResult();
         }
 

@@ -14,7 +14,7 @@ using System.Text.RegularExpressions;
 
 namespace SRM.Api.Services
 {
-    public class UserService(AppDbContext _db) : IUserService
+    public class UserService(AppDbContext _db, IVerificationCodeService _verificationCodeService) : IUserService
     {
         private static readonly PhoneNumberUtil PhoneUtil = PhoneNumberUtil.GetInstance();
         private static readonly Regex NameRegex = new(
@@ -219,6 +219,41 @@ namespace SRM.Api.Services
             return Result<PagedResponse<UserSearchDto>>.Ok(response);
         }
 
+        public async Task<Result<bool>> SendCodeForEmailUpdate(Guid userId, string newEmail)
+        {
+            var emailValidationResult = GlobalValidations.EmailValidation(newEmail);
+            if (!emailValidationResult.Success) return Result<bool>.Fail(emailValidationResult.Error!);
+            var email = emailValidationResult.Value!;
+
+            var userWithEmailExists = await _db.AppUsers.AnyAsync(u => u.Email == email && u.Id != userId);
+            if (userWithEmailExists) return Result<bool>.Fail("Ya existe un usuario con ese email.");
+
+            await _verificationCodeService.SendEmailResetCode(email);
+            return Result<bool>.Ok(true);
+        }
+
+        public async Task<Result<bool>> UpdateEmail(Guid userId, string newEmail, string code)
+        {
+            var emailValidationResult = GlobalValidations.EmailValidation(newEmail);
+            if (!emailValidationResult.Success) return Result<bool>.Fail(emailValidationResult.Error!);
+            var email = emailValidationResult.Value!;
+
+            var userWithEmailExists = await _db.AppUsers.AnyAsync(u => u.Email == email && u.Id != userId);
+            if (userWithEmailExists) return Result<bool>.Fail("Ya existe un usuario con ese email.");
+
+            var verificationResult = await _verificationCodeService.VerifyCode(email, code);
+            if (!verificationResult.Success) return Result<bool>.Fail(verificationResult.Error!);
+
+            // update
+            var updatedCount = await _db.AppUsers
+                .Where(u => u.Id == userId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(u => u.Email, email));
+            if (updatedCount == 0)
+                return Result<bool>.Fail("Usuario no econtrado.");
+
+            return Result<bool>.Ok(true);
+        }
+
         public async Task<Result<UserListingDto>> UpdateUser(Guid userId, UpdateUserRequestDto request)
         {
             var user = await _db.AppUsers.FindAsync(userId);
@@ -229,6 +264,28 @@ namespace SRM.Api.Services
             user.Name = request.FirstName;
             user.LastName = request.LastName;
             user.Email = request.Email;
+            user.Telefono = request.Telefono;
+
+            var validation = await ValidateUser(user, user.Id);
+
+            if (!validation.Success)
+                return Result<UserListingDto>.Fail(validation.Error!);
+
+            await _db.SaveChangesAsync();
+
+            return Result<UserListingDto>.Ok(user.ToListingDto());
+        }
+
+
+        public async Task<Result<UserListingDto>> UpdateUserExcludingEmail(Guid userId, UserUpdateOwnAccountRequestDto request)
+        {
+            var user = await _db.AppUsers.FindAsync(userId);
+
+            if (user == null)
+                return Result<UserListingDto>.Fail("El usuario no existe.");
+
+            user.Name = request.FirstName;
+            user.LastName = request.LastName;
             user.Telefono = request.Telefono;
 
             var validation = await ValidateUser(user, user.Id);
