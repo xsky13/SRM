@@ -13,7 +13,7 @@ namespace SRM.Api.Services.Interfaces
         AppUser CreateUser(string email);
 
         Result<bool> ValidatePassword(string? password);
-        Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null);
+        Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null, bool validateEmailUnique = true);
 
         Task<Result<bool>> SendCodeForEmailUpdate(Guid userId, string newEmail);
         Task<Result<bool>> UpdateEmail(Guid userId, string newEmail, string code);

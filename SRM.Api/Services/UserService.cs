@@ -112,7 +112,7 @@ namespace SRM.Api.Services
                 : Result<bool>.Fail("La contraseña no es valida. " + string.Join(" ", errors));
         }
 
-        public async Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null)
+        public async Task<Result<bool>> ValidateUser(AppUser user, Guid? excludeUserId = null, bool validateEmailUnique = true)
         {
             if (user is null)
                 return Result<bool>.Fail("Usuario invalido.");
@@ -144,7 +144,7 @@ namespace SRM.Api.Services
             //if (await _db.AppUsers.AnyAsync(u => u.Email == user.Email))
             //    return Result<bool>.Fail("Ya existe un usuario con ese email.");
 
-            if (await _db.AppUsers.AnyAsync(u =>
+            if (validateEmailUnique && await _db.AppUsers.AnyAsync(u =>
                 u.Email == user.Email &&
                 u.Id != excludeUserId))
             {

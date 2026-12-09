@@ -110,6 +110,13 @@ namespace SRM.Api.Services
 
             if (user == null)
             {
+                // buscar otro usuario con el correo, ya que lo ignoramos en la validacion
+                var emailValidationResult = GlobalValidations.EmailValidation(email);
+                if (!emailValidationResult.Success) return Result<string>.Fail(emailValidationResult.Error!);
+
+                if (await _db.AppUsers.AnyAsync(u => u.Email == emailValidationResult.Value))
+                    return Result<string>.Fail("Ya existe un usuario con ese email.");
+
                 user = new AppUser { Email = email };
                 _db.AppUsers.Add(user);
             }
@@ -120,8 +127,12 @@ namespace SRM.Api.Services
             user.Usertype = UserType.User;
 
 
-            // validar datos de usuario (este metodo tambien limpia los campos)
-            var validateUserResult = await _userService.ValidateUser(user);
+            /*
+             PELIGROSO: ignoramos la busqueda de otro usuario con el mismo correo. Lo hacemos porque ValidateUser busca cualquier usuario 
+             con el correo ingresado. En el caso de que encontramos una cuenta guest con el mismo correo ingresado y los queremos conectar,
+             este metodo nos va a dar error. Por eso ignoramos la busqueda de usuario.
+             */
+            var validateUserResult = await _userService.ValidateUser(user, validateEmailUnique: false); // validar datos de usuario (este metodo tambien limpia los campos)
             if (!validateUserResult.Success) return Result<string>.Fail(validateUserResult.Error!);
 
             // validate code
