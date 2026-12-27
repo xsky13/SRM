@@ -11,6 +11,7 @@ namespace SRM.Api.Models.Dto.Apartment
         string CoverImgUrl,
         double Latitude,
         double Longitude,
-        List<ImageDto> Images
+        List<ImageDto> Images,
+        bool IsDisabled
     );
 }

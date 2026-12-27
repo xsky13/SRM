@@ -13,6 +13,7 @@ namespace SRM.Api.Models.Entities
         public string Location { get; set; } = string.Empty;
         public double Latitude { get; set; }
         public double Longitude { get; set; }
+        public bool IsDisabled { get; set; } = false;
         public bool IsDeleted { get; set; }
         public DateTime? DeletedOnUTC { get; set; }
         public List<Image> Images { get; set; } = [];
@@ -26,7 +27,8 @@ namespace SRM.Api.Models.Entities
                 CoverImgUrl,
                 Location,
                 Price,
-                IsDeleted
+                IsDeleted,
+                IsDisabled
             );
         }
 
@@ -41,7 +43,8 @@ namespace SRM.Api.Models.Entities
                 CoverImgUrl,
                 Latitude,
                 Longitude,
-                Images.Select(image => image.ToDto()).ToList()
+                Images.Select(image => image.ToDto()).ToList(),
+                IsDisabled
             );
         }
     }

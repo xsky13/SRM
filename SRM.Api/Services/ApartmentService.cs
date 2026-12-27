@@ -30,7 +30,8 @@ namespace SRM.Api.Services
                     apartment.CoverImgUrl,
                     apartment.Location,
                     apartment.Price,
-                    apartment.IsDeleted
+                    apartment.IsDeleted,
+                    apartment.IsDisabled
                 ))
                 .Take(limit)
                 .ToListAsync();
@@ -55,7 +56,8 @@ namespace SRM.Api.Services
                         i.Id,
                         i.Url,
                         i.ApartmentId
-                    )).ToList()
+                    )).ToList(),
+                    a.IsDisabled
                 ))
                 .FirstOrDefaultAsync();
 

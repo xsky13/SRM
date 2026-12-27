@@ -6,6 +6,7 @@
         string CoverImgUrl,
         string Location,
         decimal Price,
-        bool? IsDeleted
+        bool? IsDeleted,
+        bool IsDisabled
     );
 }

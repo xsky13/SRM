@@ -40,6 +40,8 @@ namespace SRM.Api.Services.Interfaces
         Task<Result<ReservationDetailDto>> AdminCancelReservationAsync(Guid reservationId);
         Task<Result<ReservationDetailDto>> UncancelReservationAdmin(Guid reservationId);
 
+        Task<Result> DisableApartment(Guid apartmentId);
+
         Task SendReminderMails();
     }
 }

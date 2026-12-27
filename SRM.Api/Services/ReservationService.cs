@@ -47,7 +47,7 @@ namespace SRM.Api.Services
                     AppUserId = r.AppUserId,
                     AppUser = r.AppUser.ToListingDto(),
                     Payments = r.Payments.Select(p => p.ToDto()).ToList(),
-                    Apartment = new ApartmentListingDto(r.ApartmentId, r.Apartment.Name, r.Apartment.CoverImgUrl, r.Apartment.Location, r.Apartment.Price, r.IsDeleted)
+                    Apartment = new ApartmentListingDto(r.ApartmentId, r.Apartment.Name, r.Apartment.CoverImgUrl, r.Apartment.Location, r.Apartment.Price, r.IsDeleted, r.Apartment.IsDisabled)
                 })
                 .FirstOrDefaultAsync();
 
@@ -902,6 +902,19 @@ namespace SRM.Api.Services
             }
 
             await _db.SaveChangesAsync();
+        }
+
+        public async Task<Result> DisableApartment(Guid apartmentId)
+        {
+            // just mark apartment as disabled?
+            var updatedCount = await _db.Apartments
+                .Where(a => a.Id == apartmentId)
+                .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.IsDisabled, true));
+
+            if (updatedCount == 0)
+                return Result.Fail("No se encontro el departamento.");
+
+            return Result.Ok();
         }
     }
 }
