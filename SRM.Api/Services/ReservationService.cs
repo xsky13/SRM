@@ -904,18 +904,6 @@ namespace SRM.Api.Services
             await _db.SaveChangesAsync();
         }
 
-        public async Task<Result> DisableApartment(Guid apartmentId)
-        {
-            // just mark apartment as disabled?
-            var updatedCount = await _db.Apartments
-                .Where(a => a.Id == apartmentId)
-                .ExecuteUpdateAsync(setters => setters.SetProperty(a => a.IsDisabled, true));
-
-            if (updatedCount == 0)
-                return Result.Fail("No se encontro el departamento.");
-
-            return Result.Ok();
-        }
     }
 }
 
