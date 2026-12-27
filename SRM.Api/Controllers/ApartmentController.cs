@@ -105,5 +105,12 @@ namespace SRM.Api.Controllers
         }
 
 
+        [Authorize(Roles = "Admin")]
+        [HttpPost("{id}/disable")]
+        public async Task<ActionResult> DisableApartment(Guid id)
+        {
+            var response = await _apartmentService.DisableApartment(id);
+            return response.ToActionResult();
+        }
     }
 }
