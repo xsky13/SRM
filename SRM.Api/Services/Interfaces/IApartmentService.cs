@@ -1,7 +1,7 @@
 ﻿using SRM.Api.Models.Dto.Apartment;
 using SRM.Api.Models.Entities;
 using SRM.Api.Utils;
-using SRM.Api.Models.Dto.Images; // <-- Asegurate de tener este usin
+using SRM.Api.Models.Dto.Images;
 namespace SRM.Api.Services.Interfaces
 {
     public interface IApartmentService

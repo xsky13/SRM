@@ -154,6 +154,7 @@ builder.Services.Configure<GmailOptions>(options =>
 builder.Services.AddScoped<IMailSender, GmailMailSender>();
 
 builder.Services.AddScoped<IReservationRepository, ReservationRepository>();
+builder.Services.AddScoped<IApartmentRepository, ApartmentRepository>();
 
 
 //agregar servicios de Repositorio.
