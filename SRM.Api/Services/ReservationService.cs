@@ -6,13 +6,13 @@ using SRM.Api.Models.Dto.Reservation;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
 using SRM.Api.Models.Pagination;
+using SRM.Api.Repository;
 using SRM.Api.Repository.Interfaces;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
 using SRM.Api.Utils.Extensions;
 using System.Globalization;
-using System.Text.RegularExpressions;
 
 
 namespace SRM.Api.Services
@@ -24,7 +24,8 @@ namespace SRM.Api.Services
         IReservationRepository _reservationRepository,
         IMailService _mailService,
         IPriceCalculationService _priceCalculationService,
-        IAdminFetcherService _adminFetcherService
+        IAdminFetcherService _adminFetcherService,
+        IApartmentRepository _apartmentRepository
     ) : IReservationService
     {
         public async Task<Result<ReservationDetailDto>> GetReservationById(Guid reservationId, Guid userId)
@@ -257,9 +258,12 @@ namespace SRM.Api.Services
 
         public async Task<Result<Reservation>> CreateReservation(DateOnly checkInDate, DateOnly checkOutDate, Guid apartmentId, Guid userId)
         {
+            var apartmentIsDisabled = await _apartmentRepository.ApartmentIsDisabled(apartmentId);
+            if (apartmentIsDisabled) return Result<Reservation>.Fail("No se puede efectuar un pago sobre un departmento deshabilitado.");
+
+
             var datesInvalid = await DatesAreInvalid(checkOutDate, checkInDate, apartmentId);
             if (datesInvalid) return Result<Reservation>.Fail("Las fechas son inválidas, o alguien ya confirmó una reserva en el plazo que quiere reservar.");
-
 
             //var reservation = new Reservation
             //{
@@ -410,6 +414,10 @@ namespace SRM.Api.Services
                 .Include(r => r.AppUser)
                 .FirstOrDefaultAsync(r => r.Id == reservationId);
             if (reservation == null) return Result<Reservation>.Fail("La reserva no existe", 404);
+
+
+            var apartmentIsDisabled = await _apartmentRepository.ApartmentIsDisabled(reservation.ApartmentId);
+            if (apartmentIsDisabled) return Result<Reservation>.Fail("No se puede efectuar un pago sobre un departmento deshabilitado.");
 
             if (newEndDate <= newStartDate)
                 return Result<Reservation>.Fail("La fecha de salida no puede ser anterior a la de entrada.");

@@ -3,6 +3,7 @@ using SRM.Api.Data;
 using SRM.Api.Models.Dto.Payment;
 using SRM.Api.Models.Entities;
 using SRM.Api.Models.Enums;
+using SRM.Api.Repository.Interfaces;
 using SRM.Api.Services.Interfaces;
 using SRM.Api.Services.Mail;
 using SRM.Api.Utils;
@@ -18,7 +19,8 @@ namespace SRM.Api.Services
         ILogger<GlobalExceptionHandler> logger, 
         IMailService _mailService,
         IAdminFetcherService _adminFetcherService,
-        IVerificationCodeService _verificationCodeService
+        IVerificationCodeService _verificationCodeService,
+        IApartmentRepository _apartmentRepository
     ) : IPaymentService
     {
         public async Task CardPaymentWebhook(PaymentWebhookRequest request)
@@ -293,6 +295,9 @@ namespace SRM.Api.Services
             decimal amount;
             ReservationState? prevState = null;
 
+            var apartmentIsDisabled = await _apartmentRepository.ApartmentIsDisabled(apartmentId);
+            if (apartmentIsDisabled) return Result<PaymentWithUserEmailDto>.Fail("No se puede efectuar un pago sobre un departmento deshabilitado.");
+            
             if (reservationId.HasValue)
             {
                 // buscar la reserva y validarla 
@@ -425,6 +430,10 @@ namespace SRM.Api.Services
             Reservation reservation;
             decimal amount;
             ReservationState? prevState = null;
+
+            var apartmentIsDisabled = await _apartmentRepository.ApartmentIsDisabled(apartmentId);
+            if (apartmentIsDisabled) return Result<PaymentWithUserEmailDto>.Fail("No se puede efectuar un pago sobre un departmento deshabilitado.");
+
             if (reservationId.HasValue)
             {
                 var existingReservation = await GetPayableReservation(reservationId.Value, userId, ReservationState.NotConfirmed);
