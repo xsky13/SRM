@@ -58,6 +58,7 @@ namespace SRM.Api.Models.Entities
                 CheckOutDate = CheckOutDate,
                 ApartmentId = ApartmentId,
                 ApartmentName = Apartment?.Name ?? "",
+                IsApartmentDisabled = Apartment?.IsDisabled ?? false,
                 ReservationState = State,
                 IsDeleted = IsDeleted,
                 HasConflict = HasConflict,

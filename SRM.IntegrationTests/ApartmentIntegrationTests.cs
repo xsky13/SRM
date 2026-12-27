@@ -198,6 +198,25 @@ public class ApartmentIntegrationTests : IClassFixture<CustomWebApplicationFacto
     }
 
     [Fact]
+    public async Task DisableApartment_AsAdmin_MarksApartmentDisabled()
+    {
+        using var client = await CreateAdminClientAsync();
+        var apartmentId = await CreateApartmentAsync(client);
+
+        var disableResponse = await client.PostAsync($"/api/Apartment/{apartmentId}/disable", content: null);
+        var disableBody = await disableResponse.Content.ReadAsStringAsync();
+        disableResponse.StatusCode.Should().Be(HttpStatusCode.OK, "Error body: {0}", disableBody);
+
+        var detailsResponse = await client.GetAsync($"/api/Apartment/{apartmentId}");
+        var detailsBody = await detailsResponse.Content.ReadAsStringAsync();
+        detailsResponse.StatusCode.Should().Be(HttpStatusCode.OK, "Error body: {0}", detailsBody);
+
+        var apartment = await detailsResponse.Content.ReadFromJsonAsync<ApartmentDetailsDto>();
+        apartment.Should().NotBeNull();
+        apartment!.IsDisabled.Should().BeTrue();
+    }
+
+    [Fact]
     public async Task UploadImage_WithValidFile_ReturnsSuccess()
     {
         using var client = await CreateAdminClientAsync();

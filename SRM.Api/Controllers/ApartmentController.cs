@@ -106,10 +106,10 @@ namespace SRM.Api.Controllers
 
 
         [Authorize(Roles = "Admin")]
-        [HttpPost("{id}/disable")]
+        [HttpPost("{id}/toggle_disable")]
         public async Task<ActionResult> DisableApartment(Guid id)
         {
-            var response = await _apartmentService.DisableApartment(id);
+            var response = await _apartmentService.ToggleDisableApartment(id);
             return response.ToActionResult();
         }
     }

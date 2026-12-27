@@ -14,6 +14,6 @@ namespace SRM.Api.Services.Interfaces
         Task<Result<List<ImageDto>>> AddImagesAsync(Guid id, AddImagesDto dto, bool creatingApartment = false);
         Task<Result<bool>> RemoveImagesAsync(Guid id, RemoveImagesDto dto);
         Task<Result<Apartment>> DeleteApartmentAsync(Guid id);
-        Task<Result> DisableApartment(Guid apartmentId);
+        Task<Result> ToggleDisableApartment(Guid apartmentId);
     }
 }

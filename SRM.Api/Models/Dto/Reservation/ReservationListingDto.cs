@@ -12,6 +12,7 @@ namespace SRM.Api.Models.Dto.Reservation
         public DateOnly CheckOutDate { get; set; }
         public Guid ApartmentId { get; set; } //
         public string ApartmentName { get; set; }
+        public bool IsApartmentDisabled { get; set; }
         public ReservationState ReservationState { get; set; }
 
         public bool HasConflict { get; set; }
